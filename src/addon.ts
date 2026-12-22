@@ -1,0 +1,53 @@
+import {
+  preparePublication,
+  publishSnapshot,
+  restoreSnapshot,
+  findSnapshots,
+  retryPendingPush,
+  discardPendingRelease,
+  type PreparedPublication,
+} from "./modules/snapshot";
+import type { Detection, GitError } from "./modules/git";
+import { config } from "../package.json";
+import hooks from "./hooks";
+import { createZToolkit } from "./utils/ztoolkit";
+
+export default class Addon {
+  data = {
+    alive: true,
+    config,
+    env: __env__,
+    initialized: false,
+    ztoolkit: createZToolkit(),
+    locale: undefined as { current: Localization } | undefined,
+    windows: new Map<Window, Element[]>(),
+    prefsWindow: undefined as Window | undefined,
+    prefsPane: undefined as string | undefined,
+    observer: undefined as string | undefined,
+    operation: undefined as Promise<unknown> | undefined,
+    lastApplied: undefined as string | undefined,
+    status: "",
+    // The administrator's latest preview, awaiting confirmation, and the
+    // last publishing message.
+    publication: {} as { prepared?: PreparedPublication; message?: string },
+    publicationListener: undefined as (() => void) | undefined,
+    deliveryListener: undefined as (() => void) | undefined,
+    previewOnOpen: false,
+    // The Git path's last fetch and restored tag, and the last detection.
+    git: {} as { tag?: string; fetchError?: GitError },
+    detection: undefined as
+      | { running: boolean; result?: Detection; error?: string }
+      | undefined,
+    settingsRevision: 0,
+    starting: undefined as Promise<void> | undefined,
+  };
+  hooks = hooks;
+  api = {
+    preparePublication,
+    publishSnapshot,
+    restoreSnapshot,
+    findSnapshots,
+    retryPendingPush,
+    discardPendingRelease,
+  };
+}

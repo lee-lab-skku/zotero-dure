@@ -1,0 +1,87 @@
+name: Check and package Zotero Dure
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      ZOTERO_DURE_GIT_DELIVERY: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm exec tsc --noEmit -p test/tsconfig.json
+      - run: python3 scripts/verify-release.py
+      - if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          if-no-files-found: error
+          include-hidden-files: true
+          path: |
+            .scaffold/build/zotero-dure.xpi
+            .scaffold/build/update.json
+
+  integration:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - zotero: '9.0.6'
+            sha256: 0db6e8f94bd0d84e862e6ef5c3e217030e173c0cd3c6dfbc836252c650fea3dd
+          - zotero: '10.0.10'
+            sha256: 2b2fbf300b3264e62a8acb5d944696001c3ff6631934620ce5f0b9621e85354d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - name: Fetch and verify Zotero
+        env:
+          VERSION: ${{ matrix.zotero }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          archive="Zotero-${VERSION}_linux-x86_64.tar.xz"
+          curl -fsSL --retry 3 "https://download.zotero.org/client/release/$VERSION/$archive" -o "$archive"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+      - name: Run integration tests
+        env:
+          MOZ_HEADLESS: '1'
+          ZOTERO_PLUGIN_ZOTERO_BIN_PATH: ${{ runner.temp }}/Zotero_linux-x86_64/zotero
+        run: pnpm test:integration
+
+  release:
+    needs: [build, integration]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: Create a draft from the checked assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" zotero-dure.xpi update.json \
+            --verify-tag --draft --title "Zotero Dure $GITHUB_REF_NAME" --notes ""

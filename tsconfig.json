@@ -1,0 +1,9 @@
+{
+  "extends": "zotero-types/entries/sandbox/",
+  "include": ["src", "typings"],
+  "exclude": ["build", "addon"],
+  "compilerOptions": {
+    "declaration": false,
+    "composite": false
+  }
+}

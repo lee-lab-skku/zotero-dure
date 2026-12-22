@@ -1,0 +1,138 @@
+import { assert } from "chai";
+import { config } from "../../package.json";
+import {
+  preparePublication,
+  publishSnapshot,
+  restoreSnapshot,
+} from "../../src/modules/snapshot";
+import type Addon from "../../src/addon";
+
+describe("policy-selected styles and translators", function () {
+  it("captures selected resources, restores everything a snapshot carries, and reloads the translator cache", async function () {
+    const instance = (Zotero as unknown as Record<string, Addon>)[
+      config.addonInstance
+    ];
+    // These direct-module tests use the same host globals as the plugin sandbox.
+    (globalThis as unknown as { addon: Addon }).addon = instance;
+    await Zotero.Users.setCurrentUserID(12345);
+    const group = new Zotero.Group({
+      groupID: 98766,
+      name: "Resource test lab",
+      description: "Disposable fixture",
+      version: 1,
+    });
+    // Group JSON as sync receives it; Zotero derives isAdmin from owner/admins.
+    const setOwner = async (owner: number) => {
+      group.fromJSON(
+        {
+          owner,
+          admins: [],
+          members: [12345],
+          libraryEditing: "members",
+          fileEditing: "members",
+        },
+        12345,
+      );
+      await group.saveTx();
+    };
+    await setOwner(12345);
+    Zotero.Prefs.set(config.prefsPrefix + ".groupID", group.id, true);
+    const styleID =
+      "http://www.zotero.org/styles/zotero-dure-integration-fixture";
+    const translatorID = "403ed813-8c3c-4458-b6f2-1e70c96a349a";
+    const translatorName = "Zotero Dure integration fixture.js";
+    const translatorPath = PathUtils.join(
+      Zotero.getTranslatorsDirectory().path,
+      translatorName,
+    );
+    const style =
+      '<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text"><info><title>Zotero Dure integration fixture</title><id>' +
+      styleID +
+      '</id><updated>2026-09-05T00:00:00Z</updated></info><citation><layout><text value="fixture"/></layout></citation></style>';
+    const metadata = {
+      translatorID,
+      translatorType: 4,
+      label: "Zotero Dure integration fixture",
+      creator: "Integration fixture",
+      target: "^https://example.invalid/",
+      minVersion: "3.0",
+      maxVersion: "",
+      priority: 100,
+      inRepository: false,
+      lastUpdated: "2026-09-05 00:00:00",
+    };
+    const translator =
+      JSON.stringify(metadata, null, 2) +
+      "\n\nfunction detectWeb() { return 'webpage'; }\nfunction doWeb() {}\n";
+    await Zotero.Styles.install(style, undefined, true);
+    await IOUtils.writeUTF8(translatorPath, translator);
+    await Zotero.Translators.reinit();
+    const policyKey = config.prefsPrefix + ".policy";
+    Zotero.Prefs.set(
+      policyKey,
+      JSON.stringify({
+        format: 1,
+        preferences: [],
+        addons: { mode: "include", ids: [] },
+        styles: [{ id: styleID }],
+        translators: [{ id: translatorID, reason: "Fixture" }],
+      }),
+      true,
+    );
+    try {
+      const prepared = await preparePublication();
+      assert.deepEqual(
+        prepared.preview.styles.published.map((entry) => entry.id),
+        [styleID],
+      );
+      assert.deepEqual(prepared.destinations[0].diff.translators.added, [translatorID]);
+      const result = await publishSnapshot(prepared);
+      // Members restore what the snapshot carries, whatever this profile's
+      // policy says.
+      Zotero.Prefs.set(policyKey, "", true);
+      const parent = Zotero.Items.get(result.itemID!) as Zotero.Item;
+      const [attachment] = Zotero.Items.get(parent.getAttachments());
+      const bundle = (await IOUtils.readJSON(
+        (await attachment.getFilePathAsync()) as string,
+      )) as { files: { name: string; content: string }[] };
+      const names = bundle.files.map((file) => file.name);
+      assert.equal(
+        bundle.files.find((file) => file.name === translatorName)!.content,
+        translator,
+      );
+      assert.include(names, translatorName);
+      assert.include(names, "zotero-dure-integration-fixture.csl");
+      const installedStyle = Zotero.Styles.get(styleID) as { path: string };
+      await IOUtils.remove(installedStyle.path);
+      await IOUtils.remove(translatorPath);
+      await Zotero.Styles.reinit();
+      await Zotero.Translators.reinit();
+      await setOwner(67890);
+      assert.equal(await restoreSnapshot(), "restored");
+      assert.isOk(Zotero.Styles.get(styleID));
+      assert.equal(await IOUtils.readUTF8(translatorPath), translator);
+      assert.isOk(await Zotero.Translators.get(translatorID));
+
+      const renamedPath = PathUtils.join(
+        Zotero.getTranslatorsDirectory().path,
+        "Renamed member fixture.js",
+      );
+      await IOUtils.remove(translatorPath);
+      await IOUtils.writeUTF8(
+        renamedPath,
+        translator.replace("2026-09-05 00:00:00", "2026-09-06 00:00:00"),
+      );
+      await Zotero.Translators.reinit();
+      instance.data.lastApplied = undefined;
+      assert.equal(await restoreSnapshot(), "restored");
+      assert.equal(await IOUtils.readUTF8(renamedPath), translator);
+      assert.isFalse(await IOUtils.exists(translatorPath));
+      assert.equal(
+        (await Zotero.Translators.get(translatorID)).lastUpdated,
+        metadata.lastUpdated,
+      );
+    } finally {
+      Zotero.Prefs.set(policyKey, "", true);
+    }
+  });
+});

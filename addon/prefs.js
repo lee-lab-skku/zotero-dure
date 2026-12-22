@@ -1,0 +1,9 @@
+pref("groupID", 0);
+pref("policy", "");
+pref("deliveryPath", "group");
+pref("publishToGroup", true);
+pref("publishToGit", false);
+pref("gitURL", "");
+pref("gitUsername", "");
+pref("gitExecutable", "");
+pref("gitPending", "");

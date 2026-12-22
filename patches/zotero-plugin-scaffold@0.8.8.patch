@@ -1,0 +1,55 @@
+--- a/dist/shared/scaffold-src-bWcaMVyt.mjs
++++ b/dist/shared/scaffold-src-bWcaMVyt.mjs
+@@ -3296,16 +3296,21 @@
+ 					port,
+ 					host: "127.0.0.1"
+ 				};
+-				const conn = net.createConnection(connectionOptions, () => {
+-					resolve();
+-				});
++				const conn = net.createConnection(connectionOptions);
++				const greetingTimeout = setTimeout(() => {
++					conn.destroy(Object.assign(new Error("Timed out waiting for the RDP greeting"), { code: "ETIMEDOUT" }));
++				}, 3000);
++				conn.once("close", () => clearTimeout(greetingTimeout));
+ 				this.connection = conn;
+ 				conn.on("data", this.onData.bind(this));
+ 				conn.on("error", reject);
+ 				conn.on("end", this.onEnd.bind(this));
+ 				conn.on("timeout", this.onTimeout.bind(this));
+ 				this.expectReply("root", {
+-					resolve,
++					resolve: () => {
++						clearTimeout(greetingTimeout);
++						resolve();
++					},
+ 					reject
+ 				});
+ 			});
+@@ -3456,7 +3461,7 @@
+ 			return this.client;
+ 		} catch (error) {
+ 			logger.debug("Failed to connecte to RDP client, retry...");
+-			if (isErrorWithCode("ECONNREFUSED", error)) {
++			if (isErrorWithCode(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT"], error)) {
+ 				await new Promise((resolve) => setTimeout(resolve, RETRY_INTERVAL));
+ 				lastError = error;
+ 			} else throw error;
+@@ -3619,7 +3624,7 @@
+ 	*/
+ 	async setupProfile() {
+ 		const { path, createIfMissing } = this.options.profile;
+-		if (!await pathExists(path)) if (createIfMissing) await this.createProfile(this.default_profile_path);
++		if (!await pathExists(path)) if (createIfMissing) await this.createProfile(path);
+ 		else throw new Error("The 'profile.path' must be provided when 'createIfMissing' is false.");
+ 		const prefsPath = join(this.options.profile.path, "prefs.js");
+ 		const prefsManager = new PrefsManager("user_pref");
+@@ -3638,7 +3643,7 @@
+ 		await ensureDir(path);
+ 	}
+ 	async startZoteroInstance() {
+-		let args = ["--purgecaches", "no-remote"];
++		let args = ["--purgecaches", "-no-remote"];
+ 		if (this.options.profile.path) args.push("-profile", resolve(this.options.profile.path));
+ 		if (this.options.profile.dataDir) args.push("--dataDir", resolve(this.options.profile.dataDir));
+ 		if (this.options.binary.devtools) args.push("--jsdebugger");

@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["integration", "../typings"],
+  "compilerOptions": { "types": ["zotero-types/entries/sandbox", "mocha"] }
+}

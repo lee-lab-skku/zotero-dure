@@ -1,0 +1,10 @@
+node_modules/
+.scaffold/
+build/
+.env
+logs/
+*.tsbuildinfo
+package-lock.json
+.DS_Store
+typings/i10n.d.ts
+typings/prefs.d.ts

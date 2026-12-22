@@ -1,0 +1,22 @@
+<linkset>
+  <html:link rel="localization" href="__addonRef__-preferences.ftl" />
+</linkset>
+<vbox onload="Zotero.__addonInstance__.hooks.onPrefsEvent('load', { window })">
+  <html:h2 data-l10n-id="settings-title"></html:h2>
+  <html:p data-l10n-id="settings-description"></html:p>
+  <html:p data-l10n-id="auto-save-hint"></html:p>
+  <label control="__addonRef__-group" data-l10n-id="group-label" />
+  <menulist id="__addonRef__-group" native="true">
+    <menupopup />
+  </menulist>
+  <html:div id="__addonRef__-delivery"></html:div>
+  <html:button
+    id="__addonRef__-retry"
+    data-l10n-id="check-now"
+  ></html:button>
+  <html:p
+    id="__addonRef__-status"
+    role="status"
+    style="white-space: pre-wrap"
+  ></html:p>
+</vbox>
