@@ -1,0 +1,127 @@
+# Snapshot format
+
+A snapshot consists of UTF-8 files captured once and validated the same way for both delivery paths.
+The group library stores one bundle attached to one item.
+Builds with [Git delivery](git-delivery.md) can also store the same files in a tagged commit with a manifest.
+
+## Compatibility
+
+Members and publishers may run different versions of the plugin.
+Plugins reject any format number other than the one they support for that layout, without falling back to older snapshots.
+If a change makes a snapshot unreadable by existing plugins, change the affected format number.
+
+| Layout | Format | Where to record it |
+| --- | --- | --- |
+| Group library | `2` | Marker in Extra and `format` in the bundle |
+| Git release | `1` | `format` in `manifest.json` |
+
+A change to the common payload requires both numbers to change.
+Until the plugin's first release, the payload may gain files without a new number.
+Earlier development builds check every file name and reject snapshots containing the additions.
+
+Group format 1 used separate attachments for each file.
+It was never released and is no longer read.
+Changing the number lets builds expecting format 1 reject the bundle instead of waiting for a manifest.
+
+## Payload files
+
+File names must be safe on Windows and Linux and unique regardless of case.
+Every file contains UTF-8 text.
+Both JSON files are required.
+
+| File | Contents | Restoration |
+| --- | --- | --- |
+| `preferences.json` | Object mapping full preference names to strings, booleans or signed 32-bit integers | Check every value's type before dropping [protected preferences](architecture.md#preference-protections) |
+| `addons.json` | Array of `{ id, version, spec }` records with unique IDs and credential-free HTTPS URLs in `spec` | [Install the exact versions](architecture.md#add-on-installation) |
+| `.csl` | CSL style | Install each style |
+| `.js` | Translator beginning with a JSON metadata block containing `translatorID` | Install each translator, keeping the existing file name when replacing the same ID |
+| `.csv` | Better BibTeX data | Write under its own name in the member's `better-bibtex` folder |
+
+A listed CSV file that breaks any of these rules invalidates the entire snapshot.
+
+- **Characters** &mdash; Use at most 100 characters drawn from ASCII letters, digits, dots, hyphens and underscores.
+- **Name** &mdash; Start with a letter or digit and end in lowercase `.csv`.
+- **Size** &mdash; Limit content to 1 MiB because Better BibTeX reads a whole table when generating a key.
+
+## Group snapshot item
+
+Members count every regular item outside the trash with the snapshot title or a marker line.
+A group holds exactly one such item.
+With more, members restore nothing and the plugin refuses to publish.
+
+| Property | Required value |
+| --- | --- |
+| Item type | Document |
+| Title | `Zotero Dure snapshot` |
+| Marker line in Extra | `Zotero Dure snapshot format: 2` |
+| Digest line in Extra | `Zotero Dure snapshot sha256: ` followed by the bundle's lowercase hexadecimal SHA-256 |
+| Attachment | One stored file named `snapshot.json`, ignoring trashed attachments |
+
+Reject another format number or an invalid or missing digest line.
+Publishing replaces the file in place and members [wait for sync](architecture.md#reading-the-snapshot) when the attachment has yet to arrive.
+`format.ts` defines the title, marker and file name independently of the plugin's display name.
+Changing them would make existing snapshots unreadable.
+
+## Group bundle
+
+`snapshot.json` is a JSON object containing the text of each file.
+
+```json
+{
+  "format": 2,
+  "createdAt": "2026-12-22T01:00:00.000Z",
+  "files": [
+    {
+      "name": "addons.json",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "content": "[]"
+    },
+    {
+      "name": "preferences.json",
+      "sha256": "db61c58d0f9226d4a86abb543e0d96fbf8236c7c0e97c39111917fcb253fff09",
+      "content": "{\"extensions.zotero.automaticSnapshots\":false}"
+    }
+  ]
+}
+```
+
+The bundle must contain these fields.
+
+| Field | Value |
+| --- | --- |
+| `format` | The number `2` only |
+| `createdAt` | A date string that parses |
+| `files` | Array with one `{ name, sha256, content }` entry per [payload file](#payload-files), including `preferences.json` and `addons.json` |
+
+Each `content` holds the file's text.
+Its `sha256` is the lowercase hexadecimal SHA-256 of the UTF-8 bytes.
+Members write and install those bytes, identical to the bytes a Git release would carry.
+
+## Git release
+
+A Git snapshot release is a commit on the configuration repository's default branch with an annotated tag.
+The tag name and [manifest](#manifest) format define this layout.
+There is no marker.
+
+- **Directory** &mdash; The files are regular files in a `snapshot` directory at the root of the commit, under the [payload name rules](#payload-files).
+  Another kind of entry there, such as a directory or a link, makes the release invalid.
+  Publishing replaces only this directory and keeps the rest of the branch.
+- **Tag name** &mdash; `YEAR.MONTH.PATCH` without zero padding, matching `^[1-9][0-9]{3}\.([1-9]|1[0-2])\.(0|[1-9][0-9]{0,8})$`, such as `2026.12.0`.
+  Members restore the tag that is highest by numeric comparison and ignore every tag name that does not match.
+- **Next tag** &mdash; The year and month are taken in UTC, and the patch counts from 0 within the month.
+  When the highest tag is from the current month or a later one, the next tag continues its month, so tags always increase.
+- **Push** &mdash; The commit's parent is the tip of the remote's default branch, which falls back to `main` in an empty repository.
+  The branch and the tag are pushed together with `--atomic`, never forced, and a published tag is never moved.
+
+## Manifest
+
+Each Git release includes `manifest.json` alongside the payload files.
+
+| Field | Value |
+| --- | --- |
+| `format` | The number `1` only |
+| `createdAt` | A date string that parses |
+| `files` | Array with one `{ name, sha256 }` entry per other file, including `preferences.json` and `addons.json` |
+
+Each `sha256` is the lowercase hexadecimal SHA-256 of the corresponding file.
+Restoration requires an exact match between the files and the list and checks every digest.

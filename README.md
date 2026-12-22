@@ -52,7 +52,7 @@ Nothing therefore accumulates in the group, its trash, or its file storage.
 
 Members restore the file once it matches the item's checksum, downloading it when it has not synced yet.
 They wait without applying anything while the file and the checksum differ, as they do when the item has synced before its file.
-[CONTRIBUTING.md](CONTRIBUTING.md#snapshot-format) specifies the group item and its bundle.
+[Snapshot format](docs/snapshot.md) specifies the group item and its bundle.
 
 Publishing to the group library needs the group to let you edit items and files.
 The same permission lets any member who can edit the group's items change what members receive.
@@ -80,7 +80,7 @@ Edits save automatically, and an edit that would make the policy invalid is not 
 
 A stored policy can become invalid, for example after a change in Zotero's Config Editor.
 Publishing is then blocked until the policy is corrected there or replaced with an empty one in the pane.
-[CONTRIBUTING.md](CONTRIBUTING.md#publication-policy-format) specifies the stored format.
+[Publication policy format](docs/policy.md) specifies the stored format.
 
 ## Distributed settings
 
@@ -93,7 +93,7 @@ A snapshot carries what the publisher's Zotero holds in the following categories
   Selected add-ons without such a download are left out and listed in the preview and the publishing result.
 - **Styles and translators**: The CSL styles and translators that the policy lists by ID.
 - **Better BibTeX data files**: The listed files from the `better-bibtex` folder of the publisher's Zotero data directory, such as formula lookup tables.
-  Each must be UTF-8 text of at most 1 MiB with a plain ASCII name ending in `.csv`, which [CONTRIBUTING.md](CONTRIBUTING.md#payload-files) specifies.
+  Each must be UTF-8 text of at most 1 MiB with a plain ASCII name ending in `.csv`, as specified in [Payload files](docs/snapshot.md#payload-files).
   Members' files of the same names are replaced, and their other files in the folder are kept.
   Better BibTeX can keep using a table it has already read until Zotero restarts.
   The restoration status therefore asks for a restart when a file changed.
@@ -164,8 +164,8 @@ A delivery path through a private Git repository exists in the source, but build
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, commands and verification requirements, and the constraints that changes must preserve.
-It also specifies the snapshot and publication policy formats, the disabled Git delivery path, and the release status.
+[Contributing to Zotero Dure](CONTRIBUTING.md) covers setup, commands, verification and plugin releases.
+The [developer reference](docs/README.md) maps the modules and links to the design constraints, file formats, optional Git delivery and development tools.
 
 ## License
 
