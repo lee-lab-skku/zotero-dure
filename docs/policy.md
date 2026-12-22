@@ -24,7 +24,7 @@ Earlier development builds reject those fields as unknown.
 
 This example illustrates the stored fields, including optional reasons for individual choices.
 The rule excludes `citekeyFormat` but still allows `citekeyFormatEditing`.
-To preserve a member's own formula, exclude [both preferences](../README.md#distributed-settings) because opening Better BibTeX settings activates the editing value.
+To preserve a member's own formula, exclude [both preferences](../guide/settings.md#better-bibtex-citation-keys) because opening Better BibTeX settings activates the editing value.
 
 ```json
 {

@@ -1,0 +1,97 @@
+# Settings and files
+
+Administrators use the publication policy to choose what to share from their Zotero profile.
+Members can use this guide to check which settings and files a snapshot can replace and which preferences always stay local.
+
+## Publication policy
+
+In the **Zotero Dure** settings pane for a group you administer, find **Publication policy**.
+The policy stays in your profile and never travels in the snapshot.
+If you have no policy, the pane shows an empty policy and publishing selects nothing.
+
+1. Choose [what to distribute](#distributed-settings) from the preferences, add-ons and files in your profile.
+1. Add optional reasons to rules, listed keys, IDs or files.
+   The editor and preview show those reasons.
+1. Check any preference name in the editor to see whether it would be published and which rule or protection decides.
+1. [Preview and publish](../README.md#administrators) the snapshot.
+
+Valid edits save automatically.
+If an edit would make the policy invalid, the editor shows an error next to the control and leaves the edit unsaved.
+A change in Zotero's Config Editor can also invalidate the [stored policy](../docs/policy.md).
+Publishing then stops until you correct it there or select **Replace with an empty policy** in the pane.
+
+## Never distributed
+
+Fixed protections in [policy.ts](../src/modules/policy.ts) keep the following preferences out of both publishing and restoration, whatever the policy selects.
+The policy editor shows each with its reason.
+
+- **Accounts** &mdash; Zotero sync and WebDAV account names and the WebDAV server address.
+  Passwords and API keys are kept in Zotero's login store, which the plugin does not read.
+- **Paths** &mdash; Zotero's data directory settings, the linked attachment base directory, and Better BibTeX's export attachment base directory.
+- **Better BibTeX auto-exports** &mdash; Each job is stored under its output file path.
+- **Actions & Tags link bridge token** &mdash; It authorizes local requests to that plugin.
+- **Zotero Dure's own settings** &mdash; These include the selected group and the publication policy.
+- **Credential-like names** &mdash; Any preference whose name contains password, passwd, secret, token, API key, or credential.
+- **Names outside `extensions.`** &mdash; Firefox's own settings, such as network and security preferences, which publishing never reads.
+
+## Distributed settings
+
+Members apply everything carried by the snapshot except [protected preferences](#never-distributed), regardless of their own policy.
+The plugin never resets preferences omitted from a snapshot.
+
+### Preferences
+
+Publishing reads only names starting with `extensions.`, where Zotero and plugins usually keep their settings.
+Only preferences the administrator changed from their defaults can be published.
+
+1. Enter a branch such as `extensions.zotero.translators.better-bibtex`, then select **Add branch rule**.
+1. Select **Publish only these keys** or **Publish everything except these keys**.
+1. Enter each key relative to the branch, then select **Add key**.
+
+The longest matching branch decides for each preference.
+Without a matching rule, a preference stays local.
+The editor nests narrower rules under broader ones and marks keys that a narrower rule decides.
+It shows protected preferences in each branch with their reasons.
+
+### Add-ons, styles and translators
+
+Choose from the add-ons, styles and translators installed in your profile and select **Add** for each entry.
+
+| Selection | How the policy uses the list |
+| --- | --- |
+| Add-ons | Select by ID and publish either only the listed add-ons or every add-on except those listed |
+| CSL citation styles | Publish only listed style IDs |
+| Translators | Publish only listed translator IDs |
+
+For each selected add-on, the HTTPS update manifest must list a download for the installed version.
+If no such download exists, the plugin omits the add-on and reports it in the preview and publication result.
+Otherwise members receive the exact version the administrator has installed.
+Zotero Dure checks the downloaded add-on's ID and version before installation.
+
+### Better BibTeX data files
+
+Select CSV files by name from the `better-bibtex` folder in the administrator's Zotero data directory.
+Only listed files are published.
+Each must contain UTF-8 text of at most 1 MiB and have a plain ASCII name ending in `.csv`.
+See [Payload files](../docs/snapshot.md#payload-files) for the full naming rules.
+
+Restoration replaces members' files of the same names and keeps other files in the folder.
+Better BibTeX can keep using a table it has already read until Zotero restarts.
+When a file changes, the restoration status asks members to restart Zotero.
+
+### Better BibTeX citation keys
+
+To share a citation-key formula with its exception tables, include all of the following.
+
+1. Configure the `extensions.zotero.translators.better-bibtex` rule to publish both `citekeyFormat` and `citekeyFormatEditing`.
+   - With **Publish only these keys**, list both keys.
+   - With **Publish everything except these keys**, leave both keys off the list.
+1. In **Better BibTeX data files**, select each file the formula names, such as `lab-citekey-exceptions.csv` for `.acronym("lab-citekey-exceptions")`.
+   Select **Add** for each file.
+1. Check that the preview includes both preferences and all the tables.
+
+Opening Better BibTeX settings activates the formula in `citekeyFormatEditing`.
+Without that key, opening the pane can bring back a member's previous formula.
+
+The new formula applies to new citation keys.
+Better BibTeX keeps existing keys until a member refreshes them.
