@@ -9,6 +9,7 @@ import {
 } from "./configuration";
 import { getAddonManager, type AddonRecord } from "./addons";
 import { listBetterBibtexFiles } from "./betterBibtex";
+import { actionTitle, readActions } from "./actions";
 import {
   PROTECTIONS,
   protectionFor,
@@ -54,6 +55,8 @@ interface Installed {
   translators: { id: string; title: string }[];
   /** Data files in this profile's `better-bibtex` folder, by name. */
   betterBibtexFiles: string[];
+  /** Actions of the Actions & Tags plugin. */
+  actions: { id: string; title: string }[];
 }
 
 interface Editor {
@@ -692,7 +695,7 @@ function renderAddons() {
   );
 }
 
-function renderResources(kind: "styles" | "translators") {
+function renderResources(kind: "styles" | "translators" | "actions") {
   const policy = editor!.policy;
   const installed = editor!.installed?.[kind] || [];
   const label = labelFor(installed);
@@ -702,12 +705,10 @@ function renderResources(kind: "styles" | "translators") {
     element(
       "h3",
       {},
-      text(kind === "styles" ? "styles-heading" : "translators-heading"),
+      text(`${kind}-heading`),
     ),
     note(
-      text(
-        kind === "styles" ? "styles-description" : "translators-description",
-      ),
+      text(`${kind}-description`),
     ),
     renderIDList(
       policy[kind],
@@ -836,8 +837,14 @@ function renderPreview() {
   const prepared = addon.data.publication.prepared;
   const container = element("div", { id: config.addonRef + "-preview" });
   if (!prepared) return container;
-  const { preferences, addons, styles, translators, betterBibtexFiles } =
-    prepared.preview;
+  const {
+    preferences,
+    addons,
+    styles,
+    translators,
+    betterBibtexFiles,
+    actions,
+  } = prepared.preview;
   if (prepared.emptyPolicy)
     container.append(
       element("p", { class: "empty-policy" }, text("policy-empty")),
@@ -972,6 +979,13 @@ function renderPreview() {
         text("file-missing", { name: entry.name }),
       ),
     ]),
+    element("h3", {}, text("actions-heading")),
+    bulletList([
+      ...actions.published.map((entry) => `${entry.title} (${entry.id})`),
+      ...actions.missing.map((entry) =>
+        text("resource-missing", { id: entry.id }),
+      ),
+    ]),
   );
 
   const comparisons = element("div", { id: config.addonRef + "-comparison" });
@@ -1062,7 +1076,9 @@ function renderComparison(
           after: describeAddon(entry.after),
         }),
       ),
-      ...(["styles", "translators", "betterBibtexFiles"] as const).flatMap(
+      ...(
+        ["styles", "translators", "betterBibtexFiles", "actions"] as const
+      ).flatMap(
         (kind) => [
           ...diff[kind].added.map((id) =>
             text("change-resource-added", { id }),
@@ -1150,6 +1166,7 @@ function render() {
     renderResources("styles"),
     renderResources("translators"),
     renderBetterBibtexFiles(),
+    renderResources("actions"),
     element(
       "section",
       {},
@@ -1207,7 +1224,11 @@ async function loadInstalled(): Promise<Installed> {
     title: translator.label,
   }));
   const betterBibtexFiles = await listBetterBibtexFiles();
-  return { addons, styles, translators, betterBibtexFiles };
+  const actions = readActions().map((entry) => ({
+    id: entry.id,
+    title: actionTitle(entry),
+  }));
+  return { addons, styles, translators, betterBibtexFiles, actions };
 }
 
 /**

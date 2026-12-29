@@ -18,8 +18,8 @@ It also decides whether an administrator's profile [publishes or restores](archi
 | Any other value | Block publishing and show the validation error |
 
 An incompatible change requires a new `format` number because plugins reject any number other than their own.
-Until the first plugin release, format 1 may gain optional fields.
-Earlier development builds reject those fields as unknown.
+Format 1 may gain optional fields.
+An earlier version rejects a policy with a field that it does not know, which blocks publishing after a downgrade.
 
 ## Example policy
 
@@ -46,7 +46,8 @@ To preserve a member's own formula, exclude [both preferences](../guide/settings
   "translators": [],
   "betterBibtexFiles": [
     { "name": "lab-citekey-exceptions.csv", "reason": "Exceptions that the citation-key formula looks up" }
-  ]
+  ],
+  "actions": [{ "id": "copyNoteLink" }]
 }
 ```
 
@@ -62,10 +63,11 @@ A policy is an object with the following fields.
 | `styles` | Array of `{ id, reason? }` entries with unique CSL style IDs |
 | `translators` | Array of `{ id, reason? }` entries with unique translator IDs |
 | `betterBibtexFiles` | Optional array of `{ name, reason? }` entries for files in `better-bibtex` under the administrator's Zotero data directory |
+| `actions` | Optional array of `{ id, reason? }` entries with unique IDs of Actions & Tags actions |
 
 Where allowed, `reason` is an optional string shown in the editor and preview.
 It has no effect on selection.
-The editor always saves `betterBibtexFiles`, and omitting it selects no data files.
+The editor always saves `betterBibtexFiles` and `actions`, and omitting either selects nothing of its kind.
 File names must follow the [payload rules](snapshot.md#payload-files) and be unique regardless of case.
 
 ## Branch rules
@@ -109,5 +111,5 @@ Other selections use IDs or file names.
 
 - **Add-ons** &mdash; Apply the same include or exclude choice by ID.
   Zotero's automatic update setting for the add-on decides [what the snapshot carries](architecture.md#add-on-installation).
-- **Styles and translators** &mdash; Publish only listed IDs.
+- **Styles, translators and actions** &mdash; Publish only listed IDs.
 - **Better BibTeX data** &mdash; Publish only listed regular files whose content passes the [payload checks](snapshot.md#payload-files).

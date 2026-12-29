@@ -9,7 +9,8 @@ import { isBetterBibtexFileName } from "./betterBibtex";
 
 /*
  * The administrator's publication policy: which preferences, add-ons, styles,
- * translators, and Better BibTeX data files a snapshot captures. It is stored
+ * translators, Better BibTeX data files, and Actions & Tags actions a snapshot
+ * captures. It is stored
  * in the administrator's profile and is not part of any snapshot; members
  * apply what a snapshot carries, minus the fixed protections in policy.ts.
  */
@@ -48,6 +49,8 @@ export interface Policy {
   styles: IDEntry[];
   translators: IDEntry[];
   betterBibtexFiles: FileEntry[];
+  /** Actions & Tags actions by ID. */
+  actions: IDEntry[];
 }
 
 export function emptyPolicy(): Policy {
@@ -58,6 +61,7 @@ export function emptyPolicy(): Policy {
     styles: [],
     translators: [],
     betterBibtexFiles: [],
+    actions: [],
   };
 }
 
@@ -69,7 +73,8 @@ export function isEmptyPolicy(policy: Policy) {
     !policy.addons.ids.length &&
     !policy.styles.length &&
     !policy.translators.length &&
-    !policy.betterBibtexFiles.length
+    !policy.betterBibtexFiles.length &&
+    !policy.actions.length
   );
 }
 
@@ -179,15 +184,16 @@ function ids(value: unknown, path: string): IDEntry[] {
  * Validates a policy strictly and returns a normalized copy. Unknown fields,
  * modes, and types are rejected rather than ignored, so that a policy that
  * does not mean what it says never reaches publishing. Only
- * `betterBibtexFiles` may be absent, meaning that no data file is selected,
- * because policies were stored before it existed; the copy always has it.
+ * `betterBibtexFiles` and `actions` may be absent, meaning that nothing of
+ * their kind is selected, because policies were stored before they existed;
+ * the copy always has them.
  */
 export function validatePolicy(value: unknown): Policy {
   const top = fields(
     value,
     "policy",
     ["format", "preferences", "addons", "styles", "translators"],
-    ["betterBibtexFiles"],
+    ["betterBibtexFiles", "actions"],
   );
   if (top.format !== POLICY_FORMAT)
     throw new PolicyError(
@@ -232,6 +238,7 @@ export function validatePolicy(value: unknown): Policy {
     styles: ids(top.styles, "styles"),
     translators: ids(top.translators, "translators"),
     betterBibtexFiles: files(top.betterBibtexFiles ?? [], "betterBibtexFiles"),
+    actions: ids(top.actions ?? [], "actions"),
   };
 }
 

@@ -12,23 +12,30 @@ If a change makes a snapshot unreadable by existing plugins, change the affected
 
 | Layout | Format | Where to record it |
 | --- | --- | --- |
-| Group library | `3` | Marker in Extra and `format` in the bundle |
-| Git release | `2` | `format` in `manifest.json` |
+| Group library | `4` | Marker in Extra and `format` in the bundle |
+| Git release | `3` | `format` in `manifest.json` |
 
 A change to the common payload requires both numbers to change.
-Version 0.1.0 reads group format 2 and Git release format 1, whose add-on records always carry an exact version.
-After updating the plugin, move a group format 2 item to the trash before publishing, as [recovery](../guide/groups.md#what-administrators-can-check) describes.
+Earlier versions read these formats.
+
+| Version | Group library | Git release | Difference |
+| --- | --- | --- | --- |
+| 0.1.0 | `2` | `1` | Add-on records always carry an exact version |
+| 0.2.0 | `3` | `2` | No actions |
+
+After updating the plugin, move an item with an earlier format to the trash before publishing, as [recovery](../guide/groups.md#what-administrators-can-check) describes.
 
 ## Payload files
 
 File names must be safe on Windows and Linux and unique regardless of case.
 Every file contains UTF-8 text.
-Both JSON files are required.
+`preferences.json` and `addons.json` are required.
 
 | File | Contents | Restoration |
 | --- | --- | --- |
 | `preferences.json` | Object mapping full preference names to strings, booleans or signed 32-bit integers | Check every value's type before dropping [protected preferences](architecture.md#preference-protections) |
 | `addons.json` | Array of [add-on records](#add-on-records) with unique IDs | [Install missing add-ons and exact versions](architecture.md#add-on-installation) |
+| `actions.json` | Array of [action records](#action-records) with unique IDs, present only when the policy selects actions | [Merge into the member's actions](architecture.md#actions--tags-actions) |
 | `.csl` | CSL style | Install each style |
 | `.js` | Translator beginning with a JSON metadata block containing `translatorID` | Install each translator, keeping the existing file name when replacing the same ID |
 | `.csv` | Better BibTeX data | Write under its own name in the member's `better-bibtex` folder |
@@ -51,6 +58,12 @@ URLs must use HTTPS without credentials.
 
 Members set Zotero's automatic update setting for the add-on to the same value.
 
+## Action records
+
+Each record in `actions.json` has the `id` under which Actions & Tags stores the action and the `action` object itself.
+The object needs integers in `event` and `operation`, a string in `data`, a boolean in `enabled` and, if present, a string in `shortcut`.
+Other fields, such as `name` and `showInMenu`, pass through unchanged.
+
 ## Group snapshot item
 
 Members count every regular item outside the trash with the snapshot title or a marker line.
@@ -61,7 +74,7 @@ With more, members restore nothing and the plugin refuses to publish.
 | --- | --- |
 | Item type | Document |
 | Title | `Zotero Dure snapshot` |
-| Marker line in Extra | `Zotero Dure snapshot format: 3` |
+| Marker line in Extra | `Zotero Dure snapshot format: 4` |
 | Digest line in Extra | `Zotero Dure snapshot sha256: ` followed by the bundle's lowercase hexadecimal SHA-256 |
 | Attachment | One stored file named `snapshot.json`, ignoring trashed attachments |
 
@@ -76,7 +89,7 @@ Changing them would make existing snapshots unreadable.
 
 ```json
 {
-  "format": 3,
+  "format": 4,
   "createdAt": "2026-12-22T01:00:00.000Z",
   "files": [
     {
@@ -97,7 +110,7 @@ The bundle must contain these fields.
 
 | Field | Value |
 | --- | --- |
-| `format` | The number `3` only |
+| `format` | The number `4` only |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256, content }` entry per [payload file](#payload-files), including `preferences.json` and `addons.json` |
 
@@ -127,7 +140,7 @@ Each Git release includes `manifest.json` alongside the payload files.
 
 | Field | Value |
 | --- | --- |
-| `format` | The number `2` only |
+| `format` | The number `3` only |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256 }` entry per other file, including `preferences.json` and `addons.json` |
 

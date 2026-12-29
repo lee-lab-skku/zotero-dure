@@ -131,6 +131,7 @@ function renderChanges() {
       "better-bibtex-files-heading",
       describeFiles(changes.betterBibtexFiles),
     ),
+    ...list("actions-heading", describeFiles(changes.actions)),
   ];
 }
 

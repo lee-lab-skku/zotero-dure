@@ -27,6 +27,14 @@ import {
   type Destination,
 } from "./configuration";
 import {
+  actionTitle,
+  parseActions,
+  readActions,
+  writeActions,
+  type ActionRecord,
+} from "./actions";
+import {
+  ACTIONS_NAME,
   BUNDLE_NAME,
   GROUP_FORMAT,
   MANIFEST_NAME,
@@ -348,6 +356,7 @@ export interface PreparedPublication {
     styles: ResourcePreview;
     translators: ResourcePreview;
     betterBibtexFiles: BetterBibtexFilePreview;
+    actions: ResourcePreview;
   };
   /** One comparison for each destination, in publishing order. */
   destinations: DestinationComparison[];
@@ -450,6 +459,15 @@ async function capture(policy: Policy, current: PublicationContent[]) {
     ),
   );
 
+  const installedActions = readActions();
+  const actions = previewResources(
+    policy.actions,
+    installedActions.map((entry) => ({
+      id: entry.id,
+      title: actionTitle(entry),
+    })),
+  );
+
   const read = async (
     selected: ResourcePreview,
     installed: { id: string; title: string; path: string; fileName: string }[],
@@ -481,12 +499,22 @@ async function capture(policy: Policy, current: PublicationContent[]) {
       name,
       data,
     })),
+    actions: installedActions.filter(({ id }) =>
+      actions.published.some((entry) => entry.id === id),
+    ),
   };
   const describe = (entry: AddonPreview["unavailable"][number]) =>
     entry.name + ": " + entry.problem;
   return {
     content,
-    preview: { preferences, addons, styles, translators, betterBibtexFiles },
+    preview: {
+      preferences,
+      addons,
+      styles,
+      translators,
+      betterBibtexFiles,
+      actions,
+    },
     blocked: addons.unavailable
       .filter((entry) => entry.autoUpdate === "off")
       .map(describe),
@@ -544,6 +572,11 @@ function payloadFiles(content: Publication): PayloadFile[] {
     })),
     ...content.betterBibtexFiles.map(({ name, data }) => ({ name, data })),
   ];
+  if (content.actions.length)
+    files.push({
+      name: ACTIONS_NAME,
+      data: encoder.encode(JSON.stringify(content.actions)),
+    });
   const names = new Set<string>();
   for (const file of files) {
     if (!safeFilename(file.name) || names.has(file.name.toLowerCase()))
@@ -967,6 +1000,9 @@ function validatePayload(files: VerifiedFile[], origin: string) {
     json("preferences.json"),
   );
   const addons: AddonRecord[] = parseAddons(json("addons.json"));
+  const actions: ActionRecord[] = files.some(({ name }) => name === ACTIONS_NAME)
+    ? parseActions(json(ACTIONS_NAME))
+    : [];
   const styles: SnapshotResource[] = [];
   const translators: SnapshotResource[] = [];
   const betterBibtexFiles: { name: string; data: Uint8Array }[] = [];
@@ -1000,6 +1036,7 @@ function validatePayload(files: VerifiedFile[], origin: string) {
     styles,
     translators,
     betterBibtexFiles,
+    actions,
     fingerprint: origin + ":" + digests.join("|"),
   };
 }
@@ -1043,7 +1080,7 @@ export type RestoreStatus =
   | "missing-release"
   | "unchanged"
   | "restored"
-  /** Restored, and a Better BibTeX data file changed, which needs a restart. */
+  /** Restored, and a data file or an action changed, which needs a restart. */
   | "restored-restart";
 
 async function restore(): Promise<RestoreStatus> {
@@ -1126,6 +1163,7 @@ async function inspect(): Promise<RestorationPreview | undefined> {
       betterBibtexFiles: await readBetterBibtexFiles(
         snapshot.betterBibtexFiles.map((file) => file.name),
       ),
+      actions: snapshot.actions.length ? readActions() : [],
     },
     (a, b) => Services.vc.compare(a, b),
   );
@@ -1179,6 +1217,7 @@ async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
     if (Zotero.Prefs.get(key, true) !== value)
       Zotero.Prefs.set(key, value, true);
   }
+  const actionsChanged = writeActions(snapshot.actions, ensureAlive);
   for (const style of snapshot.styles) {
     ensureAlive();
     await Zotero.Styles.install(
@@ -1211,8 +1250,9 @@ async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
   ensureAlive();
   addon.data.lastApplied = snapshot.fingerprint;
   // Better BibTeX keeps a table it has read until Zotero restarts, and reads
-  // charmap.csv only at startup.
-  return changedFiles.length ? "restored-restart" : "restored";
+  // charmap.csv only at startup. Actions & Tags lists new actions in its
+  // menus and runs those for its startup event only after a restart.
+  return changedFiles.length || actionsChanged ? "restored-restart" : "restored";
 }
 
 // The UI and public API share the same operation gate.

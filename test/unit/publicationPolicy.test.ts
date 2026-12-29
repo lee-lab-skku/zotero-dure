@@ -59,6 +59,7 @@ const policy: Policy = {
   betterBibtexFiles: [
     { name: "lab-citekey-exceptions.csv", reason: "Formula exceptions" },
   ],
+  actions: [{ id: "copyNoteLink", reason: "Links in notes" }],
 };
 
 test("accepts a valid policy and keeps it unchanged", () => {
@@ -68,12 +69,14 @@ test("accepts a valid policy and keeps it unchanged", () => {
   assert.equal(stored.state, "valid");
   assert.deepEqual(stored.state === "valid" && stored.policy, policy);
   // A policy stored before data files existed selects none of them.
-  const { betterBibtexFiles, ...earlier } = policy;
+  const { betterBibtexFiles, actions, ...earlier } = policy;
   assert.deepEqual(validatePolicy(earlier), {
     ...policy,
     betterBibtexFiles: [],
+    actions: [],
   });
   assert.equal(betterBibtexFiles.length, 1);
+  assert.equal(actions.length, 1);
 });
 
 test("data files are selected by safe .csv names, unique regardless of case", () => {
@@ -251,6 +254,10 @@ test("stored text: empty means unset, anything else must be valid", () => {
   );
   assert.equal(
     isEmptyPolicy({ ...emptyPolicy(), betterBibtexFiles: [{ name: "a.csv" }] }),
+    false,
+  );
+  assert.equal(
+    isEmptyPolicy({ ...emptyPolicy(), actions: [{ id: "a" }] }),
     false,
   );
 });
@@ -548,6 +555,13 @@ test("preview of data files carries only readable UTF-8 text within the limit", 
   );
 });
 
+const sharedAction = (data: string) => ({
+  event: 0,
+  operation: 4,
+  data,
+  enabled: true,
+});
+
 test("comparison reports added, removed, and changed entries", () => {
   const bytes = (text: string) => new TextEncoder().encode(text);
   const pinned = (id: string, version: string) => ({
@@ -583,6 +597,10 @@ test("comparison reports added, removed, and changed entries", () => {
       { name: "lab.csv", data: bytes("full,acronym\n") },
       { name: "old.csv", data: bytes("x") },
     ],
+    actions: [
+      { id: "kept", action: sharedAction("1") },
+      { id: "gone", action: sharedAction("1") },
+    ],
   };
   const after: PublicationContent = {
     preferences: {
@@ -605,6 +623,10 @@ test("comparison reports added, removed, and changed entries", () => {
     betterBibtexFiles: [
       { name: "lab.csv", data: bytes("full,acronym\nA,B\n") },
       { name: "new.csv", data: bytes("y") },
+    ],
+    actions: [
+      { id: "kept", action: sharedAction("2") },
+      { id: "new", action: sharedAction("1") },
     ],
   };
   const diff = diffPublications(before, after);
@@ -635,6 +657,11 @@ test("comparison reports added, removed, and changed entries", () => {
     added: ["new.csv"],
     removed: ["old.csv"],
     changed: ["lab.csv"],
+  });
+  assert.deepEqual(diff.actions, {
+    added: ["new"],
+    removed: ["gone"],
+    changed: ["kept"],
   });
   assert.equal(isUnchanged(diff), false);
   assert.equal(isUnchanged(diffPublications(after, after)), true);
@@ -683,6 +710,11 @@ test("a member's preview lists only what restoring would change", () => {
       { name: "same.csv", data: bytes("1") },
       { name: "unreadable.csv", data: bytes("2") },
     ],
+    actions: [
+      { id: "a", action: { ...sharedAction("1"), name: "Added" } },
+      { id: "b", action: { ...sharedAction("2"), name: "Changed" } },
+      { id: "c", action: sharedAction("1") },
+    ],
   };
   const installed = (
     id: string,
@@ -705,6 +737,10 @@ test("a member's preview lists only what restoring would change", () => {
       betterBibtexFiles: [
         { name: "same.csv", data: bytes("1") },
         { name: "unreadable.csv" },
+      ],
+      actions: [
+        { id: "b", action: { ...sharedAction("1"), name: "Changed" } },
+        { id: "c", action: { ...sharedAction("1"), enabled: false } },
       ],
     },
     (a, b) => Number(a) - Number(b),
@@ -740,6 +776,10 @@ test("a member's preview lists only what restoring would change", () => {
     added: [],
     replaced: ["unreadable.csv"],
   });
+  assert.deepEqual(changes.actions, {
+    added: ["Added"],
+    replaced: ["Changed"],
+  });
   assert.equal(changesNothing(changes), false);
   const none = { added: [], replaced: [] };
   assert.equal(
@@ -749,6 +789,7 @@ test("a member's preview lists only what restoring would change", () => {
       styles: none,
       translators: none,
       betterBibtexFiles: none,
+      actions: none,
     }),
     true,
   );

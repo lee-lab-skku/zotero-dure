@@ -1,0 +1,155 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  ACTIONS_PREFERENCE,
+  actionTitle,
+  changedActions,
+  mergeAction,
+  parseActions,
+  readActions,
+  writeActions,
+  type Action,
+} from "../../src/modules/actions";
+import {
+  isProtectedPreference,
+  parsePreferences,
+} from "../../src/modules/policy";
+
+const action = (name: string, rest: Action = {}): Action => ({
+  event: 0,
+  operation: 4,
+  data: `return "${name}";`,
+  shortcut: "",
+  enabled: true,
+  menu: name,
+  name,
+  showInMenu: { item: true, reader: false },
+  ...rest,
+});
+
+/** Preferences as Actions & Tags stores its actions. */
+function storeOf(actions: Record<string, Action>, writes: string[] = []) {
+  const values = new Map<string, unknown>([
+    [ACTIONS_PREFERENCE, JSON.stringify(Object.keys(actions))],
+    ...Object.entries(actions).map(
+      ([id, value]) =>
+        [`${ACTIONS_PREFERENCE}.${id}`, JSON.stringify(value)] as const,
+    ),
+  ]);
+  return {
+    values,
+    get: (key: string) => values.get(key),
+    set: (key: string, value: string) => {
+      writes.push(key);
+      values.set(key, value);
+    },
+  };
+}
+
+test("validates action records", () => {
+  const record = { id: "copyNoteLink", action: action("Copy") };
+  assert.deepEqual(parseActions([record]), [record]);
+  // Numeric shortcuts, missing code, and similar never reach a profile.
+  for (const invalid of [
+    [record, record],
+    [{ ...record, id: "" }],
+    [{ ...record, id: " a" }],
+    [{ id: "a" }],
+    [{ id: "a", action: action("a", { data: undefined }) }],
+    [{ id: "a", action: action("a", { enabled: "yes" }) }],
+    [{ id: "a", action: action("a", { event: "0" }) }],
+    [{ id: "a", action: action("a", { shortcut: 1 }) }],
+    {},
+  ])
+    assert.throws(() => parseActions(invalid), JSON.stringify(invalid));
+});
+
+test("the actions' preferences are protected and their neighbors are not", () => {
+  for (const key of [ACTIONS_PREFERENCE, ACTIONS_PREFERENCE + ".copyNoteLink"])
+    assert.equal(isProtectedPreference(key), true, key);
+  assert.equal(isProtectedPreference("extensions.actionsTags.rulesInit"), false);
+  assert.deepEqual(
+    parsePreferences({
+      [ACTIONS_PREFERENCE]: "[]",
+      "extensions.actionsTags.menuSortBy": "name",
+    }),
+    { "extensions.actionsTags.menuSortBy": "name" },
+  );
+});
+
+test("merging keeps a member's other actions, on/off state, and shortcut", () => {
+  const writes: string[] = [];
+  const own = action("Own");
+  const store = storeOf(
+    {
+      own,
+      shared: action("Shared", {
+        data: "old",
+        enabled: false,
+        shortcut: "Ctrl+K",
+      }),
+    },
+    writes,
+  );
+  const published = [
+    { id: "shared", action: action("Shared", { shortcut: "Ctrl+J" }) },
+    { id: "added", action: action("Added", { shortcut: "Ctrl+L" }) },
+  ];
+  assert.equal(writeActions(published, () => {}, store), true);
+  assert.deepEqual(readActions(store), [
+    { id: "own", action: own },
+    {
+      id: "shared",
+      action: action("Shared", { enabled: false, shortcut: "Ctrl+K" }),
+    },
+    { id: "added", action: action("Added", { shortcut: "Ctrl+L" }) },
+  ]);
+  // The list names a new action only once its value is there.
+  assert.equal(writes.at(-1), ACTIONS_PREFERENCE);
+  writes.length = 0;
+  assert.equal(writeActions(published, () => {}, store), false);
+  assert.deepEqual(writes, []);
+});
+
+test("actions reach a profile without any, and never overwrite a broken list", () => {
+  const empty = storeOf({});
+  empty.values.clear();
+  const published = [{ id: "a", action: action("A") }];
+  assert.equal(writeActions(published, () => {}, empty), true);
+  assert.deepEqual(readActions(empty), published);
+
+  for (const broken of ["{", '{"a":1}', 5]) {
+    const store = storeOf({});
+    store.values.set(ACTIONS_PREFERENCE, broken);
+    assert.throws(
+      () => writeActions(published, () => {}, store),
+      /cannot be read/,
+    );
+    assert.equal(store.values.get(ACTIONS_PREFERENCE), broken);
+  }
+  // A listed action whose own value is broken is replaced.
+  const store = storeOf({ a: action("A") });
+  store.values.set(ACTIONS_PREFERENCE + ".a", "{");
+  assert.deepEqual(readActions(store), []);
+  assert.equal(writeActions(published, () => {}, store), true);
+  assert.deepEqual(readActions(store), published);
+  assert.equal(store.values.get(ACTIONS_PREFERENCE), '["a"]');
+});
+
+test("comparison ignores field order and personal choices", () => {
+  const { name, ...rest } = action("A");
+  const current = [
+    { id: "a", action: { name, ...rest, enabled: false, shortcut: "Ctrl+K" } },
+  ];
+  assert.deepEqual(changedActions([{ id: "a", action: action("A") }], current), {
+    added: [],
+    replaced: [],
+  });
+  assert.equal(
+    changedActions([{ id: "a", action: action("B") }], current).replaced.length,
+    1,
+  );
+  const { shortcut: _, ...without } = action("A");
+  assert.equal("shortcut" in mergeAction(action("A"), without), false);
+  assert.equal(actionTitle({ id: "a", action: action("") }), "a");
+});

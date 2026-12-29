@@ -31,5 +31,6 @@ The other files listed here are in [`src/modules`](../src/modules/).
 | [`format.ts`](../src/modules/format.ts) | Pure functions for the snapshot title, Extra field, group bundle and release manifest |
 | [`addons.ts`](../src/modules/addons.ts) | Capture add-ons with their update settings, look up downloads and install or update add-ons |
 | [`betterBibtex.ts`](../src/modules/betterBibtex.ts) | Validate names and content, read files from the data directory's `better-bibtex` folder and restore them there |
+| [`actions.ts`](../src/modules/actions.ts) | Read, validate, compare and merge Actions & Tags actions |
 | [`calver.ts`](../src/modules/calver.ts) | Pure functions to parse and compare release tags and choose the next one |
 | [`git.ts`](../src/modules/git.ts), [`gitSupport.ts`](../src/modules/gitSupport.ts), [`gitDelivery.ts`](../src/modules/gitDelivery.ts) | Find and run Git and detect credentials, with pure functions in `gitSupport.ts` and repository operations in `gitDelivery.ts` |

@@ -1,4 +1,5 @@
 import type { PreferenceValue } from "./policy";
+import { actionText, type ActionRecord } from "./actions";
 import type { AddonRecord, InstalledAddon, ResolvedAddon } from "./addons";
 import {
   betterBibtexFileProblem,
@@ -125,7 +126,7 @@ export interface ResourcePreview {
   missing: IDEntry[];
 }
 
-/** Styles or translators: the policy selects installed ones by ID. */
+/** Styles, translators or actions: the policy selects installed ones by ID. */
 export function previewResources(
   selected: IDEntry[],
   installed: InstalledResource[],
@@ -198,6 +199,7 @@ export interface PublicationContent {
   styles: { id: string; data: Uint8Array }[];
   translators: { id: string; data: Uint8Array }[];
   betterBibtexFiles: { name: string; data: Uint8Array }[];
+  actions: ActionRecord[];
 }
 
 export interface ResourceDiff {
@@ -220,6 +222,8 @@ export interface PublicationDiff {
   translators: ResourceDiff;
   /** Better BibTeX data files by name. */
   betterBibtexFiles: ResourceDiff;
+  /** Actions & Tags actions by ID. */
+  actions: ResourceDiff;
 }
 
 export function sameBytes(a: Uint8Array, b: Uint8Array) {
@@ -261,6 +265,7 @@ export function diffPublications(
     styles: [],
     translators: [],
     betterBibtexFiles: [],
+    actions: [],
   };
   const keys = (record: Record<string, PreferenceValue>) =>
     Object.keys(record).sort((a, b) => a.localeCompare(b));
@@ -310,11 +315,19 @@ export function diffPublications(
       before.betterBibtexFiles.map(asResource),
       next.betterBibtexFiles.map(asResource),
     ),
+    actions: diffResources(
+      before.actions.map(actionResource),
+      next.actions.map(actionResource),
+    ),
   };
 }
 
 function asResource(file: { name: string; data: Uint8Array }) {
   return { id: file.name, data: file.data };
+}
+
+function actionResource({ id, action }: ActionRecord) {
+  return { id, data: new TextEncoder().encode(actionText(action)) };
 }
 
 export function isUnchanged(diff: PublicationDiff) {
@@ -324,6 +337,7 @@ export function isUnchanged(diff: PublicationDiff) {
     diff.styles,
     diff.translators,
     diff.betterBibtexFiles,
+    diff.actions,
   ].every(
     (part) => Object.values(part).every((list) => !list.length),
   );

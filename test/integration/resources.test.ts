@@ -145,4 +145,120 @@ describe("policy-selected styles and translators", function () {
       Zotero.Prefs.set(policyKey, "", true);
     }
   });
+
+  it("merges selected actions into a member's own list", async function () {
+    const list = "extensions.actionsTags.rules";
+    const policyKey = config.prefsPrefix + ".policy";
+    const groupKey = config.prefsPrefix + ".groupID";
+    const names = ["own", "shared", "added", "private"];
+    const action = (name: string, rest = {}) => ({
+      event: 0,
+      operation: 4,
+      data: "return 1;",
+      shortcut: "",
+      enabled: true,
+      menu: name,
+      name,
+      ...rest,
+    });
+    const store = (actions: Record<string, object>) => {
+      for (const id of names) Zotero.Prefs.clear(`${list}.${id}`, true);
+      Zotero.Prefs.set(list, JSON.stringify(Object.keys(actions)), true);
+      for (const [id, value] of Object.entries(actions))
+        Zotero.Prefs.set(`${list}.${id}`, JSON.stringify(value), true);
+    };
+    const group = new Zotero.Group({
+      groupID: 98791,
+      name: "Action lab",
+      description: "Fixture",
+      version: 1,
+    });
+    const setOwner = async (owner: number) => {
+      group.fromJSON(
+        {
+          owner,
+          admins: [],
+          members: owner === 12345 ? [] : [12345],
+          libraryEditing: "members",
+          fileEditing: "members",
+        },
+        12345,
+      );
+      await group.saveTx();
+    };
+    const savedGroup = Zotero.Prefs.get(groupKey, true);
+    try {
+      await setOwner(12345);
+      Zotero.Prefs.set(groupKey, group.id, true);
+      Zotero.Prefs.set(
+        policyKey,
+        JSON.stringify({
+          format: 1,
+          // A rule that covers the list cannot carry it.
+          preferences: [
+            { branch: "extensions.actionsTags", mode: "exclude", keys: [] },
+          ],
+          addons: { mode: "include", ids: [] },
+          styles: [],
+          translators: [],
+          actions: [{ id: "shared" }, { id: "added" }, { id: "absent" }],
+        }),
+        true,
+      );
+      store({
+        shared: action("Shared", { data: "return 2;", shortcut: "Ctrl+J" }),
+        added: action("Added"),
+        private: action("Private"),
+      });
+      const prepared = await preparePublication();
+      assert.deepEqual(
+        prepared.content.actions.map(({ id }) => id),
+        ["shared", "added"],
+      );
+      assert.deepEqual(prepared.preview.actions.missing, [{ id: "absent" }]);
+      assert.notProperty(prepared.content.preferences, list);
+      await publishSnapshot(prepared);
+
+      await setOwner(67890);
+      Zotero.Prefs.set(config.prefsPrefix + ".unconfirmedGroupID", 0, true);
+      const own = action("Own");
+      store({
+        own,
+        shared: action("Shared", { enabled: false, shortcut: "Ctrl+K" }),
+      });
+      assert.deepEqual((await previewRestoration())!.changes!.actions, {
+        added: ["Added"],
+        replaced: ["Shared"],
+      });
+      assert.equal(await restoreSnapshot(), "restored-restart");
+      const read = (id: string) =>
+        JSON.parse(String(Zotero.Prefs.get(`${list}.${id}`, true)));
+      assert.deepEqual(JSON.parse(String(Zotero.Prefs.get(list, true))), [
+        "own",
+        "shared",
+        "added",
+      ]);
+      assert.deepEqual(read("own"), own);
+      assert.deepEqual(
+        read("shared"),
+        action("Shared", {
+          data: "return 2;",
+          enabled: false,
+          shortcut: "Ctrl+K",
+        }),
+      );
+      assert.deepEqual(read("added"), action("Added"));
+      assert.deepEqual((await previewRestoration())!.changes!.actions, {
+        added: [],
+        replaced: [],
+      });
+    } finally {
+      for (const id of names) Zotero.Prefs.clear(`${list}.${id}`, true);
+      Zotero.Prefs.clear(list, true);
+      Zotero.Prefs.set(policyKey, "", true);
+      if (savedGroup === undefined) Zotero.Prefs.clear(groupKey, true);
+      else Zotero.Prefs.set(groupKey, savedGroup as number, true);
+      await group.eraseTx();
+    }
+  });
 });

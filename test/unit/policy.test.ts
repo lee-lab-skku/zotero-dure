@@ -60,7 +60,7 @@ test("fixed protections cover accounts, paths, own settings, credentials, and na
     "extensions.zotero.translators.better-bibtex.autoExport",
     "extensions.zotero.translators.better-bibtex.autoExportDelay",
     "extensions.zotero.translators.better-bibtex.citekeyFormat",
-    "extensions.actionsTags.rules",
+    "extensions.actionsTags.rulesInit",
   ])
     assert.equal(isProtectedPreference(key), false, key);
 });
@@ -151,7 +151,7 @@ test("manifest rejects missing JSON files, unsupported formats, collisions and t
     ],
   };
   assert.deepEqual(parseManifest(base), base);
-  assert.throws(() => parseManifest({ ...base, format: 1 }));
+  assert.throws(() => parseManifest({ ...base, format: 2 }));
   assert.throws(() => parseManifest({ ...base, files: base.files.slice(1) }));
   for (const name of [
     "../bad.js",

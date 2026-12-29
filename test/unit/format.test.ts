@@ -44,21 +44,21 @@ test("the Extra field carries the marker and the bundle digest", () => {
   });
   assert.equal(
     snapshotExtra(DIGEST),
-    "Zotero Dure snapshot format: 3\nZotero Dure snapshot sha256: " + DIGEST,
+    "Zotero Dure snapshot format: 4\nZotero Dure snapshot sha256: " + DIGEST,
   );
   // Surrounding lines and whitespace are allowed.
   assert.deepEqual(
     parseExtra(
-      "note\n Zotero Dure snapshot format: 3 \nZotero Dure snapshot sha256: " +
+      "note\n Zotero Dure snapshot format: 4 \nZotero Dure snapshot sha256: " +
         DIGEST +
         "\n",
     ),
-    { marked: true, format: 3, sha256: DIGEST },
+    { marked: true, format: 4, sha256: DIGEST },
   );
   for (const extra of [
     "",
-    "Lab configuration snapshot format: 3",
-    "See Zotero Dure snapshot format: 3 for details",
+    "Lab configuration snapshot format: 4",
+    "See Zotero Dure snapshot format: 4 for details",
   ])
     assert.deepEqual(
       parseExtra(extra),
@@ -70,7 +70,7 @@ test("the Extra field carries the marker and the bundle digest", () => {
 test("a marker line counts even when its number or digest is invalid", () => {
   for (const extra of [
     "Zotero Dure snapshot format: two",
-    "Zotero Dure snapshot format: 3\nZotero Dure snapshot format: 1",
+    "Zotero Dure snapshot format: 4\nZotero Dure snapshot format: 1",
   ]) {
     const parsed = parseExtra(extra);
     assert.equal(parsed.marked, true, extra);
@@ -85,7 +85,7 @@ test("a marker line counts even when its number or digest is invalid", () => {
       "e".repeat(64),
   ])
     assert.equal(
-      parseExtra("Zotero Dure snapshot format: 3\n" + hash).sha256,
+      parseExtra("Zotero Dure snapshot format: 4\n" + hash).sha256,
       undefined,
       hash,
     );
@@ -135,7 +135,7 @@ test("a bundle with another format, a bad digest, or invalid names is rejected",
   const valid = [entry("preferences.json", "{}"), entry("addons.json", "[]")];
   assert.equal(decodeBundle(bundleOf(valid), sha256).files.length, 2);
   const cases: [Uint8Array, RegExp][] = [
-    [bundleOf(valid, { format: 2 }), /Unsupported or invalid snapshot bundle/],
+    [bundleOf(valid, { format: 3 }), /Unsupported or invalid snapshot bundle/],
     [bundleOf(valid, { createdAt: "never" }), /Unsupported or invalid/],
     [bytes("{"), /Invalid snapshot bundle/],
     [new Uint8Array([0xff]), /not UTF-8 text/],

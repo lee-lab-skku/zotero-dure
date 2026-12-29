@@ -83,6 +83,19 @@ export const PROTECTIONS: readonly Protection[] = [
     reason:
       "Token that authorizes local requests to the Actions & Tags link bridge.",
   },
+  // Restoring the list as a preference would drop the member's own actions.
+  {
+    kind: "key",
+    match: "extensions.actionsTags.rules",
+    reason:
+      "The list of Actions & Tags actions. Select single actions under Actions & Tags actions instead.",
+  },
+  {
+    kind: "branch",
+    match: "extensions.actionsTags.rules",
+    reason:
+      "An Actions & Tags action. Select it under Actions & Tags actions instead.",
+  },
   // Derived from the package identity so that the rule follows a rename. The
   // stored publication policy lives here, so no snapshot carries it.
   {

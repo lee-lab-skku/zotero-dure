@@ -25,7 +25,7 @@ status-previewed = Nothing was applied by this preview.
 status-missing = No Zotero Dure snapshot was found in the selected group. Sync Zotero or ask an administrator to publish one.
 status-unchanged = This snapshot has already been applied.
 status-restored = Snapshot restored. Restart Zotero if an add-on requires it.
-status-restored-restart = Snapshot restored. Restart Zotero so that Better BibTeX reads the updated data files.
+status-restored-restart = Snapshot restored. Restart Zotero to load updated Better BibTeX data files or Actions & Tags actions.
 status-missing-release = No release tag was found in the repository. Ask an administrator to publish one.
 status-release = Release { $tag } from the repository.
 status-fetch-failed = The repository could not be fetched, so the release fetched earlier was used.
@@ -102,6 +102,8 @@ translators-heading = Translators
 translators-description = Only the translators listed here are published.
 better-bibtex-files-heading = Better BibTeX data files
 better-bibtex-files-description = Only the files listed here are published, from the better-bibtex folder of this profile's Zotero data directory. Members' copies of these files are replaced, and their other files are kept. List the exception tables that the citation-key formula looks up, such as a file read by .acronym("name"), so that the formula and its tables are published together.
+actions-heading = Actions & Tags actions
+actions-description = Only the actions listed here are published, with their full code. Members keep their other actions, and for an action they already have, whether it is on and its shortcut.
 no-entries = None listed.
 add-installed = Add
 

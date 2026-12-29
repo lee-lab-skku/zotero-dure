@@ -179,6 +179,7 @@ The sequence matters because a citation-key formula may need its lookup tables a
 
 1. Write the [Better BibTeX data files](#better-bibtex-data-files).
 1. Apply preferences.
+1. Merge [Actions & Tags actions](#actions--tags-actions).
 1. Install styles.
 1. Install translators and reload the translator cache.
 1. Install [add-ons](#add-on-installation).
@@ -192,6 +193,21 @@ Never delete or change other files there.
 When any file changes, return `restored-restart` to ask the member to restart Zotero.
 Better BibTeX caches a lookup table until Zotero restarts or `citekeyFormat` changes.
 It reads `charmap.csv` only at startup.
+
+### Actions & Tags actions
+
+Actions & Tags keeps each action, with its code, shortcut and on/off state, in one preference and the list of actions in another.
+Shared as plain preferences, the list would replace a member's own and drop the actions they made.
+A snapshot therefore carries selected actions as [records of their own](snapshot.md#action-records), and the [fixed protections](#preference-protections) refuse those preferences.
+
+- **Merge** &mdash; Add a missing action to the member's list and update one they already have.
+  Leave every other action as it is, including one that an earlier snapshot carried.
+- **Personal choices** &mdash; Keep whether an existing action is on and which shortcut it has.
+  A member who gets the action for the first time receives the administrator's values.
+- **Unreadable list** &mdash; Stop instead of writing a new list over one that cannot be read.
+- **Order** &mdash; Write each action before the list names it, and before [add-ons](#add-on-installation), so that a newly installed Actions & Tags finds them.
+- **Restart** &mdash; Return `restored-restart` when an action changed.
+  Actions & Tags lists new actions and runs startup actions only after a restart.
 
 ### Add-on installation
 

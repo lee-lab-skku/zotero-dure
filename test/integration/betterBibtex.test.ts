@@ -363,7 +363,7 @@ describe("Better BibTeX data files", function () {
     await plugin().data.operation;
     assert.equal(
       plugin().data.status,
-      "Snapshot restored. Restart Zotero so that Better BibTeX reads the updated data files.",
+      "Snapshot restored. Restart Zotero to load updated Better BibTeX data files or Actions & Tags actions.",
     );
     assert.equal(await IOUtils.readUTF8(lab), TABLE);
 

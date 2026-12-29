@@ -7,15 +7,16 @@ export const SNAPSHOT_TITLE = "Zotero Dure snapshot";
 /**
  * The group library's format: one item whose single attachment is the
  * bundle. Version 0.1.0 used format 2, whose add-on records always carried
- * an exact version.
+ * an exact version, and 0.2.0 used format 3, which had no actions.
  */
-export const GROUP_FORMAT = 3;
-/** The format of a Git release's manifest, which was 1 in version 0.1.0. */
-export const RELEASE_FORMAT = 2;
+export const GROUP_FORMAT = 4;
+/** A Git release's manifest format, which was 1 in 0.1.0 and 2 in 0.2.0. */
+export const RELEASE_FORMAT = 3;
 export const MARKER_PREFIX = "Zotero Dure snapshot format: ";
 const HASH_PREFIX = "Zotero Dure snapshot sha256: ";
 export const BUNDLE_NAME = "snapshot.json";
 export const MANIFEST_NAME = "manifest.json";
+export const ACTIONS_NAME = "actions.json";
 
 /** Lowercase hexadecimal SHA-256 of some bytes. */
 export type Hasher = (data: Uint8Array) => string;
@@ -60,14 +61,15 @@ export function snapshotExtra(sha256: string) {
 }
 
 /**
- * Whether a file belongs to the format: the two JSON files, styles,
- * translators, and Better BibTeX data files, which keep the name they have in
+ * Whether a file belongs to the format: the two required JSON files, the
+ * optional file of Actions & Tags actions, styles, translators, and Better BibTeX data files, which keep the name they have in
  * the `better-bibtex` folder.
  */
 export function isPayloadName(name: string) {
   return (
     name === "preferences.json" ||
     name === "addons.json" ||
+    name === ACTIONS_NAME ||
     name.endsWith(".csl") ||
     name.endsWith(".js") ||
     isBetterBibtexFileName(name)
@@ -76,7 +78,7 @@ export function isPayloadName(name: string) {
 
 /**
  * Checks the names that a manifest or a bundle lists: each is a safe payload
- * name, unique regardless of case, and the two JSON files are present.
+ * name, unique regardless of case, and both required files are present.
  */
 function checkPayloadNames(names: unknown[]) {
   const seen = new Set<string>();

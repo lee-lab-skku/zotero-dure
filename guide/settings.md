@@ -30,6 +30,7 @@ The policy editor shows each with its reason.
   Passwords and API keys are kept in Zotero's login store, which the plugin does not read.
 - **Paths** &mdash; Zotero's data directory settings, the linked attachment base directory, and Better BibTeX's export attachment base directory.
 - **Better BibTeX auto-exports** &mdash; Each job is stored under its output file path.
+- **Actions & Tags actions** &mdash; Their preferences hold your whole list, so select single [actions](#actions--tags-actions) instead.
 - **Actions & Tags link bridge token** &mdash; It authorizes local requests to that plugin.
 - **Zotero Dure's own settings** &mdash; These include the selected group and the publication policy.
 - **Credential-like names** &mdash; Any preference whose name contains password, passwd, secret, token, API key, or credential.
@@ -88,6 +89,16 @@ See [Payload files](../docs/snapshot.md#payload-files) for the full naming rules
 Restoration replaces members' files of the same names and keeps other files in the folder.
 Better BibTeX can keep using a table it has already read until Zotero restarts.
 When a file changes, the restoration status asks members to restart Zotero.
+
+### Actions & Tags actions
+
+Choose from the actions in your profile's Actions & Tags settings and select **Add** for each one.
+A snapshot shares the whole action, including its script, so check the code for anything private first.
+
+Members get the actions they lack and keep all their others.
+If a member already has an action, its content follows the snapshot while its on/off state and shortcut stay the member's.
+Removing an action from the policy leaves members' copies in place.
+Members need the Actions & Tags add-on, which you can [share as well](#add-ons-styles-and-translators), and a restart to load changed actions.
 
 ### Better BibTeX citation keys
 

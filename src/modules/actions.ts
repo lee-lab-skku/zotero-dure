@@ -1,0 +1,163 @@
+import { isRecord } from "./policy";
+
+/*
+ * Actions of the Actions & Tags plugin. It keeps each action as JSON in a
+ * preference of its own and the list of their IDs in another. Sharing these
+ * as plain preferences would replace a member's list, so their own actions
+ * would disappear. A snapshot therefore carries chosen actions one by one,
+ * and restoration merges them into the member's list.
+ */
+
+/** The preference that lists the IDs, and the prefix of each action's own. */
+export const ACTIONS_PREFERENCE = "extensions.actionsTags.rules";
+
+export type Action = Record<string, unknown>;
+export interface ActionRecord {
+  id: string;
+  action: Action;
+}
+
+/** Reads and writes preferences by full name, so that tests can replace it. */
+export interface PreferenceStore {
+  get(key: string): unknown;
+  set(key: string, value: string): void;
+}
+
+const zoteroPreferences: PreferenceStore = {
+  get: (key) => Zotero.Prefs.get(key, true),
+  set: (key, value) => {
+    Zotero.Prefs.set(key, value, true);
+  },
+};
+
+function isActionID(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value !== "" &&
+    value.trim() === value &&
+    !/[\u0000-\u001f]/.test(value)
+  );
+}
+
+function isAction(value: unknown): value is Action {
+  return (
+    isRecord(value) &&
+    Number.isInteger(value.event) &&
+    Number.isInteger(value.operation) &&
+    typeof value.data === "string" &&
+    typeof value.enabled === "boolean" &&
+    (value.shortcut === undefined || typeof value.shortcut === "string")
+  );
+}
+
+export function parseActions(value: unknown): ActionRecord[] {
+  if (!Array.isArray(value)) throw new Error("Invalid actions.json");
+  const seen = new Set<string>();
+  return value.map((entry: unknown) => {
+    if (
+      !isRecord(entry) ||
+      !isActionID(entry.id) ||
+      !isAction(entry.action) ||
+      seen.has(entry.id)
+    )
+      throw new Error("Invalid or duplicate action record");
+    seen.add(entry.id);
+    return { id: entry.id, action: entry.action };
+  });
+}
+
+/** The name that Actions & Tags shows for an action. */
+export function actionTitle({ id, action }: ActionRecord) {
+  return typeof action.name === "string" && action.name ? action.name : id;
+}
+
+function parse(text: unknown): unknown {
+  if (typeof text !== "string" || !text) return;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return;
+  }
+}
+
+function listedIDs(store: PreferenceStore): string[] {
+  const text = store.get(ACTIONS_PREFERENCE);
+  if (text === undefined || text === "") return [];
+  const ids = parse(text);
+  // Writing over a list that cannot be read would lose the member's actions.
+  if (!Array.isArray(ids))
+    throw new Error("The list of Actions & Tags actions cannot be read");
+  return ids.filter(isActionID);
+}
+
+/** The profile's actions, without any whose stored value is not an action. */
+export function readActions(store = zoteroPreferences): ActionRecord[] {
+  return listedIDs(store).flatMap((id) => {
+    const action = parse(store.get(ACTIONS_PREFERENCE + "." + id));
+    return isAction(action) ? [{ id, action }] : [];
+  });
+}
+
+/** JSON with sorted keys, so that equal actions have equal text. */
+export function actionText(value: unknown): string {
+  return JSON.stringify(value, (_key, entry: unknown) =>
+    isRecord(entry)
+      ? Object.fromEntries(
+          Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : entry,
+  );
+}
+
+/**
+ * A published action as a member gets it. Whether an action is on and which
+ * shortcut it has are personal, so a member who already has it keeps both.
+ */
+export function mergeAction(published: Action, current?: Action): Action {
+  if (!current) return published;
+  const merged: Action = { ...published, enabled: current.enabled };
+  if (current.shortcut === undefined) delete merged.shortcut;
+  else merged.shortcut = current.shortcut;
+  return merged;
+}
+
+/** The published actions that differ from what the profile holds. */
+export function changedActions(
+  published: ActionRecord[],
+  current: ActionRecord[],
+): { added: ActionRecord[]; replaced: ActionRecord[] } {
+  const own = new Map(current.map(({ id, action }) => [id, action]));
+  const added: ActionRecord[] = [];
+  const replaced: ActionRecord[] = [];
+  for (const { id, action } of published) {
+    const existing = own.get(id);
+    const merged = mergeAction(action, existing);
+    if (!existing) added.push({ id, action: merged });
+    else if (actionText(existing) !== actionText(merged))
+      replaced.push({ id, action: merged });
+  }
+  return { added, replaced };
+}
+
+/**
+ * Adds or updates the published actions and returns whether any changed.
+ * Other actions stay as they are. Each value is written before the list
+ * names it, so the list never names an action without a value.
+ */
+export function writeActions(
+  published: ActionRecord[],
+  beforeEach: () => void = () => {},
+  store = zoteroPreferences,
+): boolean {
+  if (!published.length) return false;
+  const listed = listedIDs(store);
+  const { added, replaced } = changedActions(published, readActions(store));
+  for (const { id, action } of [...added, ...replaced]) {
+    beforeEach();
+    store.set(ACTIONS_PREFERENCE + "." + id, JSON.stringify(action));
+  }
+  const missing = added.map(({ id }) => id).filter((id) => !listed.includes(id));
+  if (missing.length)
+    store.set(ACTIONS_PREFERENCE, JSON.stringify([...listed, ...missing]));
+  return added.length + replaced.length > 0;
+}

@@ -8,7 +8,8 @@ The plugin supports Zotero 9 and 10 and its interface is available only in Engli
 
 **Before choosing a group, consider whether you trust everyone who can edit its items or files.**
 Zotero Dure cannot verify who wrote a snapshot.
-A snapshot can change unprotected preferences, replace styles, translators and Better BibTeX data files, and install add-ons from any HTTPS address it specifies.
+A snapshot can change unprotected preferences and replace styles, translators and Better BibTeX data files.
+It can also add Actions & Tags scripts and install add-ons from any HTTPS address it specifies.
 
 ## Installation
 
@@ -63,7 +64,7 @@ Your own publication policy does not filter the snapshot.
 1. Review the changes in the **Zotero Dure** pane and select **Apply**.
    Select **Preview changes** later to see what restoring would change at that moment.
 1. Check the status in the pane or select **Check now**.
-1. Restart Zotero if an add-on requires it or the status reports changed Better BibTeX files.
+1. Restart Zotero if an add-on requires it or the status asks for it.
 
 If an add-on installation fails, earlier settings stay applied.
 Resolve the reported problem and retry.

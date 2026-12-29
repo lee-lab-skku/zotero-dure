@@ -1,4 +1,5 @@
 import type { PreferenceValue } from "./policy";
+import { actionTitle, changedActions, type ActionRecord } from "./actions";
 import type { AutoUpdate, InstalledAddon } from "./addons";
 import { sameBytes, type PublicationContent } from "./preview";
 
@@ -25,6 +26,7 @@ export interface ProfileState {
   styles: { id: string; data: Uint8Array }[];
   translators: { id: string; data: Uint8Array }[];
   betterBibtexFiles: { name: string; data?: Uint8Array }[];
+  actions: ActionRecord[];
 }
 
 export interface FileChanges {
@@ -51,6 +53,8 @@ export interface RestorationChanges {
   styles: FileChanges;
   translators: FileChanges;
   betterBibtexFiles: FileChanges;
+  /** Actions & Tags actions, by the names it shows. */
+  actions: FileChanges;
 }
 
 function compareFiles<T extends NamedFile>(
@@ -94,6 +98,7 @@ export function compareWithProfile(
       change.autoUpdate = record.autoUpdate;
     if (change.action || change.autoUpdate) addons.push(change);
   }
+  const actions = changedActions(snapshot.actions, profile.actions);
   return {
     preferences: Object.entries(snapshot.preferences)
       .filter(([key, value]) => profile.preferences[key] !== value)
@@ -113,6 +118,10 @@ export function compareWithProfile(
     betterBibtexFiles: compareFiles(snapshot.betterBibtexFiles, (file) =>
       profile.betterBibtexFiles.find((found) => found.name === file.name),
     ),
+    actions: {
+      added: actions.added.map(actionTitle),
+      replaced: actions.replaced.map(actionTitle),
+    },
   };
 }
 
@@ -120,8 +129,11 @@ export function changesNothing(changes: RestorationChanges) {
   return (
     !changes.preferences.length &&
     !changes.addons.length &&
-    [changes.styles, changes.translators, changes.betterBibtexFiles].every(
-      (files) => !files.added.length && !files.replaced.length,
-    )
+    [
+      changes.styles,
+      changes.translators,
+      changes.betterBibtexFiles,
+      changes.actions,
+    ].every((files) => !files.added.length && !files.replaced.length)
   );
 }
