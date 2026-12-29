@@ -1033,6 +1033,21 @@ describe("plugin lifecycle and snapshots", function () {
     }
   });
 
+  it("restores while the group library's items are not loaded, as after a restart", async function () {
+    const [item] = await plugin().api.findSnapshots(group.libraryID);
+    // After startup, Zotero knows the items of a library that nothing has
+    // opened but holds none of them, and Zotero.Items.get() throws.
+    const { _objectCache: cache } = Zotero.Items as unknown as {
+      _objectCache: Record<number, Zotero.Item>;
+    };
+    for (const id of [item.id, ...item.getAttachments()]) delete cache[id];
+    assert.throws(() => Zotero.Items.get(item.id), /not yet loaded/);
+    Zotero.Prefs.set(pref, true, true);
+    plugin().data.lastApplied = undefined;
+    assert.equal(await plugin().api.restoreSnapshot(), "restored");
+    assert.isFalse(Zotero.Prefs.get(pref, true));
+  });
+
   it("restores automatically after sync", async function () {
     Zotero.Prefs.set(pref, true, true);
     plugin().data.lastApplied = undefined;

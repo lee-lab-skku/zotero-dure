@@ -124,6 +124,7 @@ The item may have synced before the file, or someone may have changed one of the
 
 Restore at startup without blocking it, after each completed sync, when the selected group or a delivery setting changes, and on **Check now**.
 Restoration may download attachments, so the sync notifier must never await it.
+Load the snapshot item and its attachment before reading them, because Zotero holds no items of a group library after startup until something opens it.
 
 ### Confirming a group
 

@@ -136,6 +136,17 @@ function sha256Hex(data: Uint8Array) {
 }
 
 /**
+ * Items with all their data. After startup, Zotero holds no items of a group
+ * library until something opens or syncs it, and Zotero.Items.get() throws
+ * for them, so restoration at startup has to load what it reads.
+ */
+async function loadItems(ids: number[]): Promise<Zotero.Item[]> {
+  const items = await Zotero.Items.getAsync(ids);
+  await Zotero.Items.loadDataTypes(items);
+  return items;
+}
+
+/**
  * The snapshot items of a library outside the trash, oldest first: regular
  * items with the snapshot title or a marker line in Extra. A group holds at
  * most one, so every such item counts, whatever else it holds.
@@ -151,7 +162,7 @@ export async function findSnapshots(libraryID: number) {
     search.addCondition(field, operator, value);
     for (const id of await search.search()) ids.add(id);
   }
-  return Zotero.Items.get([...ids])
+  return (await loadItems([...ids]))
     .filter(
       (item) =>
         !item.deleted &&
@@ -197,7 +208,7 @@ async function locateGroupSnapshot(
       "Unsupported snapshot format: " + (extra.format ?? "invalid marker"),
     );
   // Trashed attachments are left out, as Zotero's item list leaves them out.
-  const attachments = Zotero.Items.get(item.getAttachments());
+  const attachments = await loadItems(item.getAttachments());
   if (attachments.length > 1)
     throw new InvalidSnapshotItem(
       "The snapshot item has more than one attachment",
