@@ -17,8 +17,8 @@ import {
 import {
   requireAdministrator,
   resolveGroup,
-  isAdministrator,
   isConfirmed,
+  isPublisher,
   readPolicyText,
   ConfigurationChanged,
   deliveryPath,
@@ -106,6 +106,9 @@ export class InvalidPolicy extends Error {}
  * policy, or a destination's current snapshot, so it must be prepared again.
  */
 export class StalePublication extends Error {}
+
+/** The policy selects nothing, so publishing would empty the snapshot. */
+export class EmptyPublication extends Error {}
 
 /**
  * A prepared publication lacks an exact download that a selected add-on
@@ -852,6 +855,8 @@ async function pushRecorded(
 async function publish(
   prepared: PreparedPublication,
 ): Promise<PublicationResult> {
+  if (prepared.emptyPolicy)
+    throw new EmptyPublication("The publication policy is empty");
   if (prepared.blocked.length)
     throw new BlockedPublication(prepared.blocked.join("\n"));
   const destinations = publishingDestinations();
@@ -1030,8 +1035,9 @@ function snapshotTranslatorTargets(
 
 export type RestoreStatus =
   | "unconfigured"
-  | "administrator"
-  /** The member has not yet confirmed the selected group. */
+  /** This profile supplies the settings, so it restores nothing. */
+  | "publisher"
+  /** The selected group has not yet been confirmed in this profile. */
   | "unconfirmed"
   | "missing"
   | "missing-release"
@@ -1043,7 +1049,7 @@ export type RestoreStatus =
 async function restore(): Promise<RestoreStatus> {
   const group = resolveGroup(false);
   if (!group) return "unconfigured";
-  if (isAdministrator(group)) return "administrator";
+  if (isPublisher(group)) return "publisher";
   if (!isConfirmed(group)) return "unconfirmed";
   const snapshot = await loadSnapshot(group);
   return typeof snapshot === "string" ? snapshot : apply(snapshot);
@@ -1073,7 +1079,7 @@ export interface RestorationPreview {
  */
 async function inspect(): Promise<RestorationPreview | undefined> {
   const group = resolveGroup(false);
-  if (!group || isAdministrator(group)) return;
+  if (!group || isPublisher(group)) return;
   const groupName = group.name;
   const snapshot = await loadSnapshot(group);
   if (typeof snapshot === "string") return { groupName, status: snapshot };

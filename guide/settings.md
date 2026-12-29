@@ -7,7 +7,8 @@ Members can use this guide to check which settings and files a snapshot can repl
 
 In the **Zotero Dure** settings pane for a group you administer, find **Publication policy**.
 The policy stays in your profile and never travels in the snapshot.
-If you have no policy, the pane shows an empty policy and publishing selects nothing.
+A profile with a policy publishes and does not restore the group's snapshots.
+While the policy is empty, your profile cannot publish and restores them like a member's.
 
 1. Choose [what to distribute](#distributed-settings) from the preferences, add-ons and files in your profile.
 1. Add optional reasons to rules, listed keys, IDs or files.

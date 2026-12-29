@@ -12,6 +12,7 @@ import {
   publishSnapshot,
   restoreSnapshot,
   retryPendingPush,
+  EmptyPublication,
   InvalidSnapshotItem,
   type PublicationResult,
   type RestorationPreview,
@@ -74,6 +75,8 @@ export function gitMessage(error: GitError | GitMissing | GitSetupError) {
 function errorMessage(error: unknown, publishing = false) {
   if (error instanceof ConfigurationChanged)
     return getString("settings-changed");
+  if (error instanceof EmptyPublication)
+    return getString("publish-needs-policy");
   if (error instanceof PendingSnapshot)
     return getString(`waiting-${error.reason}`);
   if (error instanceof MultipleSnapshots)
@@ -182,9 +185,11 @@ export async function runAction(action: Action) {
         const next = await preparePublication();
         setPublication({
           prepared: next,
-          message: next.blocked.length
-            ? getString("preview-blocked") + "\n" + next.blocked.join("\n")
-            : getString("preview-ready"),
+          message: next.emptyPolicy
+            ? getString("publish-needs-policy")
+            : next.blocked.length
+              ? getString("preview-blocked") + "\n" + next.blocked.join("\n")
+              : getString("preview-ready"),
         });
       } else if (action === "retry-push") {
         const tag = await retryPendingPush();

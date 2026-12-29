@@ -312,6 +312,9 @@ describe("Better BibTeX data files", function () {
 
   it("writes the tables before the formula and keeps the member's other files", async function () {
     await setRole("member");
+    // The editor saved a policy here, so a member confirms the group first.
+    assert.equal(await plugin().api.restoreSnapshot(), "unconfirmed");
+    Zotero.Prefs.set(config.prefsPrefix + ".unconfirmedGroupID", 0, true);
     // The member's own state: an older table, another file, another formula.
     await IOUtils.writeUTF8(lab, "full,acronym\nJournal of Testing,Old\n");
     await IOUtils.remove(PathUtils.join(folder, "unselected.csv"));

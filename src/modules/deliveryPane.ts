@@ -5,7 +5,7 @@ import type { FluentMessageId } from "../../typings/i10n";
 import {
   deliveryPath,
   gitDelivery,
-  isAdministrator,
+  isPublisher,
   resolveGroup,
 } from "./configuration";
 import { detect, forgetGit, GitMissing, GitSetupError, GitError } from "./git";
@@ -15,9 +15,9 @@ import { gitMessage, requestRestoration, runAction, setPublication } from "./ui"
 
 /*
  * The delivery section of the settings pane. In a build without the Git
- * path, it shows only the group path's caution. Otherwise members choose
- * where they receive snapshots from, and administrators choose where they
- * publish. Both then set up the Git repository here: its URL, the account
+ * path, it shows only the group path's caution. Otherwise profiles that
+ * restore choose where they receive snapshots from, and those that publish
+ * choose where to. Both then set up the Git repository here: its URL, the account
  * that Git's credential helpers should use, and a detection that shows what
  * works on this computer. Settings save as they change.
  */
@@ -408,7 +408,7 @@ function renderGit(admin: boolean) {
 function render() {
   if (!pane) return;
   const { root } = pane;
-  const admin = isAdministrator();
+  const admin = isPublisher();
   pane.admin = admin;
   const caution = element(
     "p",

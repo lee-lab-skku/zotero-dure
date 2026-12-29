@@ -2,6 +2,7 @@ import { getPref, setPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
 import { positiveID } from "./policy";
 import {
+  isEmptyPolicy,
   parseStoredPolicy,
   serializePolicy,
   type Policy,
@@ -19,6 +20,18 @@ export function isAdministrator(group = resolveGroup(false)): boolean {
   if (!group) return false;
   const library = Zotero.Libraries.get(group.libraryID);
   return !!library && library.isAdmin === true;
+}
+
+/**
+ * Whether this profile supplies the group's settings, so that restoring a
+ * snapshot would overwrite them. An administrator's publication policy is
+ * the record of that role. One that fails validation counts too, so an
+ * error never starts restoration.
+ */
+export function isPublisher(group = resolveGroup(false)): boolean {
+  if (!isAdministrator(group)) return false;
+  const stored = storedPolicy();
+  return stored.state === "invalid" || !isEmptyPolicy(stored.policy);
 }
 
 export function requireAdministrator(group = resolveGroup(false)) {
@@ -58,11 +71,16 @@ export function saveGroup(id: number) {
 
 /**
  * Whether the selected group's snapshots may be restored. A profile that
- * chose its group before confirmation existed has no unconfirmed group, so
- * it keeps restoring.
+ * chose its group in 0.1.0, before confirmation existed, has the default,
+ * -1. So does one that confirmed it in 0.2.0, where 0 was the default.
+ * Its member keeps restoring, but administrators never restored then, so
+ * they confirm first.
  */
 export function isConfirmed(group: Zotero.Group) {
-  return positiveID(getPref("unconfirmedGroupID")) !== group.id;
+  const unconfirmed = getPref("unconfirmedGroupID");
+  return unconfirmed === -1
+    ? !isAdministrator(group)
+    : unconfirmed !== group.id;
 }
 
 export function confirmGroup() {
@@ -85,8 +103,14 @@ export function storedPolicy() {
   return parseStoredPolicy(readPolicyText());
 }
 
+/**
+ * Saves the policy. A profile that publishes has settings of its own to
+ * keep, so if it later stops, it confirms the group before restoring.
+ */
 export function savePolicy(policy: Policy) {
   setPref("policy", serializePolicy(policy));
+  const group = positiveID(getPref("groupID"));
+  if (group && !isEmptyPolicy(policy)) setPref("unconfirmedGroupID", group);
 }
 
 /**

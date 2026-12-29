@@ -1,5 +1,5 @@
 pref("groupID", 0);
-pref("unconfirmedGroupID", 0);
+pref("unconfirmedGroupID", -1);
 pref("policy", "");
 pref("deliveryPath", "group");
 pref("publishToGroup", true);

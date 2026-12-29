@@ -257,7 +257,7 @@ describe("plugin lifecycle and snapshots", function () {
     selectGroup(win, group.id);
     assert.lengthOf(publishMenus(), 1);
     await waitFor(
-      () => plugin().data.status.includes("Administrator mode"),
+      () => plugin().data.status.includes("This profile publishes"),
       "saved administrator settings applied",
     );
     await closeSettings(win);
@@ -334,13 +334,13 @@ describe("plugin lifecycle and snapshots", function () {
     assert.equal(menu.value, String(other.id));
     selectGroup(win, group.id);
     await waitFor(
-      () => plugin().data.status.includes("Administrator mode"),
+      () => plugin().data.status.includes("This profile publishes"),
       "administrator restored",
     );
     await closeSettings(win);
   });
 
-  it("publishes no preferences when no policy is configured", async function () {
+  it("previews an empty policy but refuses to publish it", async function () {
     Zotero.Prefs.set(POLICY_PREF, "", true);
     Zotero.Prefs.set(pref, false, true);
     try {
@@ -356,10 +356,14 @@ describe("plugin lifecycle and snapshots", function () {
         prepared.preview.preferences.uncovered.map((entry) => entry.key),
         pref,
       );
-      const result = await plugin().api.publishSnapshot(prepared);
-      const item = Zotero.Items.get(result.itemID!) as Zotero.Item;
-      assert.deepEqual(await readPayload(item, "preferences.json"), {});
-      assert.deepEqual(await readPayload(item, "addons.json"), []);
+      let message = "";
+      try {
+        await plugin().api.publishSnapshot(prepared);
+      } catch (error) {
+        message = String(error);
+      }
+      assert.include(message, "policy is empty");
+      assert.isEmpty(await plugin().api.findSnapshots(group.libraryID));
     } finally {
       Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
     }
@@ -421,7 +425,10 @@ describe("plugin lifecycle and snapshots", function () {
       // so members who missed the first one receive it from the second.
       assert.deepEqual((await publishDefault()).carried, { [pref]: true });
 
-      Zotero.Prefs.set(POLICY_PREF, "", true);
+      // A policy that no longer lists the preference.
+      const without = JSON.parse(FIXTURE_POLICY);
+      without.preferences[0].keys = [];
+      Zotero.Prefs.set(POLICY_PREF, JSON.stringify(without), true);
       const removed = await publishDefault();
       assert.deepEqual(removed.carried, {});
       // Selecting it again does not bring back a default nobody carries.
@@ -758,7 +765,7 @@ describe("plugin lifecycle and snapshots", function () {
     await setRole(group, "admin");
     await sync();
     assert.lengthOf(publishMenus(), 1);
-    assert.include(plugin().data.status, "Administrator mode");
+    assert.include(plugin().data.status, "This profile publishes");
     await setRole(group, "member");
     await sync();
     assert.lengthOf(publishMenus(), 0);
@@ -1007,6 +1014,69 @@ describe("plugin lifecycle and snapshots", function () {
     } finally {
       Zotero.Prefs.set(unconfirmed, 0, true);
       await closeSettings(win);
+    }
+  });
+
+  it("restores in an administrator's profile only while it has no policy", async function () {
+    const unconfirmed = config.prefsPrefix + ".unconfirmedGroupID";
+    const restore = () => plugin().api.restoreSnapshot();
+    await setRole(group, "admin");
+    Zotero.Prefs.set(pref, true, true);
+    plugin().data.lastApplied = undefined;
+    assert.equal(await restore(), "publisher");
+    Zotero.Prefs.set(POLICY_PREF, "{", true);
+    assert.equal(await restore(), "publisher");
+    // As after an update from 0.1.0, whose administrators never restored.
+    Zotero.Prefs.set(POLICY_PREF, "", true);
+    Zotero.Prefs.clear(unconfirmed, true);
+    assert.equal(await restore(), "unconfirmed");
+    const win = await openSettings();
+    try {
+      await waitFor(
+        () => byID(win, "restoration")!.textContent!.includes(pref),
+        "preview for an administrator",
+      );
+      assert.isOk(byID(win, "admin"));
+      byID<HTMLButtonElement>(win, "apply")!.click();
+      await waitFor(
+        () => plugin().data.status.includes("Snapshot restored"),
+        "snapshot applied for an administrator",
+      );
+      assert.isFalse(Zotero.Prefs.get(pref, true));
+
+      // Adding to the policy turns the profile into the publishing one.
+      byID<HTMLInputElement>(win, "new-branch")!.value = "extensions.zotero";
+      byID(win, "add-rule")!.click();
+      await waitFor(
+        () => plugin().data.status.includes("This profile publishes"),
+        "publishing profile",
+      );
+      assert.equal(byID(win, "restoration")!.childElementCount, 0);
+      assert.include(byID(win, "policy-status")!.textContent, "publishes");
+      Zotero.Prefs.set(pref, true, true);
+
+      // Emptying it asks for confirmation again before anything changes.
+      const rule = win.document.querySelector(
+        'li.rule[data-branch="extensions.zotero"]',
+      )!;
+      [...rule.querySelectorAll("button")]
+        .find((entry) => entry.textContent === "Remove rule")!
+        .click();
+      await waitFor(
+        () =>
+          plugin().data.status.includes("Nothing from this group") &&
+          !!byID(win, "apply"),
+        "confirmation after emptying the policy",
+      );
+      plugin().data.lastApplied = undefined;
+      assert.equal(await restore(), "unconfirmed");
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+    } finally {
+      Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
+      Zotero.Prefs.set(unconfirmed, 0, true);
+      await plugin().data.operation;
+      await closeSettings(win);
+      await setRole(group, "member");
     }
   });
 

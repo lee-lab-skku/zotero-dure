@@ -9,10 +9,11 @@ Members restore the [snapshot](snapshot.md) without reading the policy.
 The preference `extensions.zotero.zotero-dure.policy` stores compact JSON in the administrator's profile.
 The [fixed protections](architecture.md#preference-protections) cover the plugin's preference prefix and keep the policy out of every snapshot.
 The value determines how the publisher proceeds.
+It also decides whether an administrator's profile [publishes or restores](architecture.md#publishing-profiles).
 
 | Value | Result |
 | --- | --- |
-| Empty string (default) | No policy configured, nothing selected |
+| Empty string (default) | No policy configured, publishing blocked |
 | Valid policy | Apply the [selection rules](#selection-rules) |
 | Any other value | Block publishing and show the validation error |
 

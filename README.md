@@ -2,7 +2,7 @@
 
 Zotero Dure is a plugin for sharing settings and add-ons through a Zotero group library.
 An administrator publishes a snapshot from their profile.
-A member without administrator privileges selects that group, reviews the changes and applies them once.
+Everyone else selects that group, reviews the changes and applies them once.
 Zotero Dure then applies the group's later snapshots automatically.
 The plugin supports Zotero 9 and 10 and its interface is available only in English.
 
@@ -35,12 +35,12 @@ The choice saves automatically.
 ### Administrators
 
 Only the group owner and other administrators see the policy editor and publishing controls.
-Their profiles skip restoration.
+A profile with a publication policy publishes and skips restoration.
+Without one, an administrator receives snapshots [like a member](#members).
 Publishing requires permission to edit group items and files.
 
 1. Choose what to share in **Publication policy**.
    [Settings and files](guide/settings.md) explains the rules, fixed protections and how to include Better BibTeX tables.
-   An empty policy selects nothing.
 1. Select **Preview publication** to compare the proposed snapshot with the group's current one.
    **Tools &rightarrow; Publish Zotero Dure snapshot&hellip;** also opens the pane and starts the preview.
 1. Select **Publish this snapshot** to send exactly what you previewed.
@@ -86,7 +86,7 @@ Repeat these checks whenever a member reports unexpected settings, add-ons or re
 ### Resolve problems
 
 [Group delivery and recovery](guide/groups.md) explains when members wait for a file, how to handle extra items and when to republish.
-An administrator's own settings cannot confirm that members received the expected snapshot because administrators skip restoration.
+The publishing profile's own settings cannot confirm that members received the expected snapshot, because that profile skips restoration.
 
 ## Contributing
 

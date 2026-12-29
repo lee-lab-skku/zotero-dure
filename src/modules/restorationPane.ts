@@ -3,8 +3,8 @@ import { getString } from "../utils/locale";
 import type { FluentMessageId } from "../../typings/i10n";
 import {
   confirmGroup,
-  isAdministrator,
   isConfirmed,
+  isPublisher,
   resolveGroup,
 } from "./configuration";
 import {
@@ -16,7 +16,7 @@ import { formatValue } from "./policyEditor";
 import { requestRestoration, runAction } from "./ui";
 
 /*
- * What a member sees below the status: the changes that restoring would
+ * What a profile that restores sees below the status: the changes that restoring would
  * make, and the button that confirms a newly selected group. The comparison
  * comes from restorationPreview.ts; this module only renders it.
  */
@@ -137,7 +137,7 @@ function renderChanges() {
 function render() {
   if (!pane) return;
   const group = resolveGroup(false);
-  if (!group || isAdministrator(group)) {
+  if (!group || isPublisher(group)) {
     pane.root.replaceChildren();
     return;
   }
@@ -164,8 +164,8 @@ function render() {
 }
 
 /**
- * Shows the section for members and empties it for administrators. Call it
- * when the pane loads, the group changes, or a sync ends.
+ * Shows the section in profiles that restore and empties it in one that
+ * publishes. Call it when the pane loads, the group changes, or a sync ends.
  */
 export function refreshRestorationSection() {
   const win = addon.data.prefsWindow;
@@ -179,7 +179,7 @@ export function refreshRestorationSection() {
   if (!opened) return;
   // A group left unconfirmed earlier needs its preview again.
   const group = resolveGroup(false);
-  if (group && !isAdministrator(group) && !isConfirmed(group))
+  if (group && !isPublisher(group) && !isConfirmed(group))
     void requestRestoration();
 }
 

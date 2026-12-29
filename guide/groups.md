@@ -17,7 +17,8 @@ This avoids accumulating items and files in the group, its trash and its file st
 [Snapshot format](../docs/snapshot.md) describes the item and bundle.
 
 Zotero records whether you own or administer the group in `isAdmin` when it syncs the group.
-Zotero Dure uses this flag for administrator status, the policy editor, publishing controls and the decision to skip restoration.
+Zotero Dure uses this flag to show the policy editor and publishing controls.
+An administrator's profile skips restoration only while it has a [publication policy](settings.md#publication-policy).
 It does not restrict edits in the group library.
 As the **Delivery** section warns, members with edit permission can change what other members receive or stop restoration.
 
@@ -50,7 +51,7 @@ Neither Zotero Dure nor released versions of Zotero verify that an administrator
 
 [Check the item and its editors](../README.md#operating-in-an-editable-group) after syncing and whenever a member reports unexpected changes.
 Each publication edits the item.
-Your profile skips restoration, so your own settings will not reveal an altered snapshot.
+A profile that publishes skips restoration, so its settings will not reveal an altered snapshot.
 
 Start by syncing Zotero and selecting **Preview publication**.
 If the file has not finished syncing, wait for sync to finish and preview again.

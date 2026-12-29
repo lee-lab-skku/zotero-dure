@@ -18,7 +18,7 @@ multiple-snapshots-member = The group holds { $count } Zotero Dure snapshot item
 multiple-snapshots-admin = The group holds { $count } Zotero Dure snapshot items outside the trash, so publishing to the group is blocked. Keep the one that an administrator published, as its Added By and Modified By columns show, move the others to the trash, sync, and preview again.
 invalid-snapshot-member = The group's snapshot item cannot be read, so nothing was restored: { $error }
 invalid-snapshot-admin = The group's snapshot item cannot be updated: { $error }. Move it to the trash, sync, and preview again; publishing then creates a new snapshot item.
-status-administrator = Administrator mode: you administer the selected group, so snapshots are not restored here. Choose what a snapshot carries in the publication policy below, then preview and publish it.
+status-publisher = This profile publishes: it has a publication policy, so snapshots are not restored here. Change what a snapshot carries in the policy below, then preview and publish it.
 status-unconfigured = Choose your lab's group in these settings.
 status-unconfirmed = Nothing from this group has been applied. Review the changes in these settings, then select Apply.
 status-previewed = Nothing was applied by this preview.
@@ -32,7 +32,7 @@ status-fetch-failed = The repository could not be fetched, so the release fetche
 unavailable-group = Group not available locally
 settings-changed = Settings changed. The previous operation was stopped.
 
-## Changes for members
+## Changes from a snapshot
 
 restoration-heading = Changes from the snapshot in { $group }
 restoration-confirm = Nothing changes until you select Apply. After that, Zotero Dure applies this group's snapshots automatically at startup and after each sync.
@@ -57,8 +57,9 @@ auto-update-on = On
 
 editor-heading = Publication policy
 editor-description = The policy chooses what a snapshot captures from this profile. It is kept in this profile and is not part of any snapshot. Preferences in branches without a rule are never published, and protected preferences are never published whatever the rules say. Changes save automatically.
-policy-saved = The policy is saved in this profile.
-policy-empty = The policy is empty: publishing selects nothing.
+policy-saved = The policy is saved in this profile, so it publishes and does not restore snapshots.
+policy-empty = The policy is empty, so this profile cannot publish. It restores the group's snapshots like a member's.
+publish-needs-policy = Add something to the publication policy before publishing. An empty snapshot would replace the settings that the group shares.
 policy-invalid = The stored policy is invalid, so publishing is blocked: { $error }
 policy-reset = Replace with an empty policy
 policy-reset-confirm = Discard the stored policy and start with an empty one?

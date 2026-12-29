@@ -6,13 +6,27 @@ Only builds with [Git delivery](git-delivery.md) enabled also support snapshots 
 
 ## Administrator checks
 
-The selected group's `isAdmin` flag controls the publishing command, policy editor and administrator status.
-Restoration skips group administrators.
+The selected group's `isAdmin` flag decides who may publish and controls the publishing command and policy editor.
+Whether a profile restores snapshots is a separate question, which its [publication policy](#publishing-profiles) answers.
 
 - **Source** &mdash; Read `isAdmin` from the selected group's library at every check, because group sync can change it.
 - **Repeated checks** &mdash; Publishing checks again after building the release and before writing to the group.
 - **No substitutes** &mdash; Do not use group edit permissions instead, because a group can let every member edit items and files.
 - **Refresh** &mdash; Re-evaluate the publishing command and the policy editor after each sync and whenever the selected group changes.
+
+## Publishing profiles
+
+A group can have several administrators, while its settings usually come from one profile.
+Restoring a snapshot there would overwrite the settings being prepared for the next one.
+Other administrators use the shared settings like any member, so their right to publish is no reason to leave them out.
+
+- **Record** &mdash; An administrator's profile with a publication policy is a publishing profile, and restoration skips it.
+  The policy is the only record of that role.
+  A stored policy that fails validation counts too, so an error never starts restoration.
+- **Other administrators** &mdash; A profile whose policy is empty restores like a member's.
+  It cannot publish, because an empty snapshot would replace the group's settings.
+- **Return to restoring** &mdash; Saving a policy marks the group as [unconfirmed](#confirming-a-group).
+  If the policy is emptied later, nothing is restored until the administrator reviews the changes and selects **Apply**.
 
 ## Preference protections
 
@@ -128,7 +142,7 @@ Load the snapshot item and its attachment before reading them, because Zotero ho
 
 ### Confirming a group
 
-A member sees what a snapshot would change before the group's first snapshot applies.
+Anyone who [restores](#publishing-profiles) sees what a snapshot would change before the group's first snapshot applies.
 
 - **Selection** &mdash; Selecting another group stores it with its ID in `unconfirmedGroupID`.
   While the two IDs match, restoration changes nothing and shows the preview in an open settings pane.
@@ -136,7 +150,9 @@ A member sees what a snapshot would change before the group's first snapshot app
   It confirms the group and not one snapshot, so later snapshots apply automatically.
   Published settings therefore stay enforced.
   A member can confirm a group before its first snapshot arrives.
-- **Existing selections** &mdash; Profiles from version 0.1.0 have no `unconfirmedGroupID`, so their selected group keeps restoring after an update.
+- **Existing selections** &mdash; A profile that chose its group in version 0.1.0 or confirmed it in 0.2.0 has the default `unconfirmedGroupID`, -1.
+  Members' selected group keeps restoring after an update.
+  Administrators never restored in those versions, so they confirm the group first.
 - **Preview** &mdash; Read and validate the snapshot as restoration does, then compare it with the profile without changing anything.
   Leave out what already matches.
   The preview names the newest version of a missing add-on only as such, because finding it needs another request.

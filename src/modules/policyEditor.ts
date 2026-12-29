@@ -1,7 +1,12 @@
 import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import type { FluentMessageId } from "../../typings/i10n";
-import { isAdministrator, savePolicy, storedPolicy } from "./configuration";
+import {
+  isAdministrator,
+  isPublisher,
+  savePolicy,
+  storedPolicy,
+} from "./configuration";
 import { getAddonManager, type AddonRecord } from "./addons";
 import { listBetterBibtexFiles } from "./betterBibtex";
 import {
@@ -30,7 +35,7 @@ import {
   PolicyError,
 } from "./publicationPolicy";
 import { isUnchanged } from "./preview";
-import { runAction, setPublication } from "./ui";
+import { requestRestoration, runAction, setPublication } from "./ui";
 import type { DestinationComparison } from "./snapshot";
 
 /*
@@ -155,6 +160,19 @@ function reasonOf(entry: { reason?: string }) {
 // Saving ----------------------------------------------------------------
 
 /**
+ * Saves a policy and, when that changes whether this profile publishes or
+ * restores, updates the rest of the pane.
+ */
+function store(policy: Policy) {
+  const before = isPublisher();
+  savePolicy(policy);
+  if (isPublisher() === before) return;
+  addon.data.deliveryListener?.();
+  addon.data.restorationListener?.();
+  void requestRestoration();
+}
+
+/**
  * Applies an edit to a copy of the policy, validates it, and saves it. On a
  * validation error nothing is saved and the error appears in `slot`.
  */
@@ -168,7 +186,7 @@ function edit(
   try {
     mutate(draft);
     const valid = validatePolicy(draft);
-    savePolicy(valid);
+    store(valid);
     editor.policy = valid;
   } catch (error) {
     const message =
@@ -1077,7 +1095,9 @@ function renderPublication() {
     "#" + config.addonRef + "-confirm-publish",
   ) as HTMLButtonElement | null;
   const { prepared } = addon.data.publication;
-  if (publish) publish.disabled = !prepared || !!prepared.blocked.length;
+  if (publish)
+    publish.disabled =
+      !prepared || prepared.emptyPolicy || !!prepared.blocked.length;
 }
 
 // Whole editor ----------------------------------------------------------
@@ -1118,7 +1138,7 @@ function render() {
           )
         )
           return;
-        savePolicy(emptyPolicy());
+        store(emptyPolicy());
         load();
       }),
     );
@@ -1204,7 +1224,7 @@ export function refreshAdminSection() {
     detachEditor();
     return;
   }
-  const anchor = doc.getElementById(config.addonRef + "-status");
+  const anchor = doc.getElementById(config.addonRef + "-admin-anchor");
   if (!anchor) return;
   // The policy belongs to the profile, not the group, so an editor that is
   // already shown stays as it is.
