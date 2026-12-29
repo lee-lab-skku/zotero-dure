@@ -112,6 +112,21 @@ The item may have synced before the file, or someone may have changed one of the
 Restore at startup without blocking it, after each completed sync, when the selected group or a delivery setting changes, and on **Check now**.
 Restoration may download attachments, so the sync notifier must never await it.
 
+### Confirming a group
+
+A member sees what a snapshot would change before the group's first snapshot applies.
+
+- **Selection** &mdash; Selecting another group stores it with its ID in `unconfirmedGroupID`.
+  While the two IDs match, restoration changes nothing and shows the preview in an open settings pane.
+- **Confirmation** &mdash; **Apply** clears `unconfirmedGroupID` and restores.
+  It confirms the group and not one snapshot, so later snapshots apply automatically.
+  Published settings therefore stay enforced.
+  A member can confirm a group before its first snapshot arrives.
+- **Existing selections** &mdash; Profiles from version 0.1.0 have no `unconfirmedGroupID`, so their selected group keeps restoring after an update.
+- **Preview** &mdash; Read and validate the snapshot as restoration does, then compare it with the profile without changing anything.
+  Leave out what already matches.
+  The preview names the newest version of a missing add-on only as such, because finding it needs another request.
+
 ### Selecting and validating a snapshot
 
 Both paths validate the entire [payload](snapshot.md#payload-files) before making changes.

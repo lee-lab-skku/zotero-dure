@@ -3,6 +3,7 @@ import { config } from "../../package.json";
 import {
   preparePublication,
   publishSnapshot,
+  previewRestoration,
   restoreSnapshot,
 } from "../../src/modules/snapshot";
 import type Addon from "../../src/addon";
@@ -108,7 +109,16 @@ describe("policy-selected styles and translators", function () {
       await Zotero.Styles.reinit();
       await Zotero.Translators.reinit();
       await setOwner(67890);
+      const none = { added: [], replaced: [] };
+      const before = (await previewRestoration())!.changes!;
+      assert.deepEqual(before.translators, {
+        added: [translatorName],
+        replaced: [],
+      });
+      assert.lengthOf(before.styles.added, 1);
       assert.equal(await restoreSnapshot(), "restored");
+      const after = (await previewRestoration())!.changes!;
+      assert.deepEqual([after.styles, after.translators], [none, none]);
       assert.isOk(Zotero.Styles.get(styleID));
       assert.equal(await IOUtils.readUTF8(translatorPath), translator);
       assert.isOk(await Zotero.Translators.get(translatorID));

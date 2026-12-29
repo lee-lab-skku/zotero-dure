@@ -1,15 +1,21 @@
 import { config } from "../../package.json";
-import { getPref, setPref } from "../utils/prefs";
+import { getPref } from "../utils/prefs";
 import { getString } from "../utils/locale";
 import { positiveID } from "./policy";
+import { saveGroup } from "./configuration";
 import {
   registerWindow,
   requestRestoration,
   setPublication,
+  setRestorationPreview,
   setStatus,
 } from "./ui";
 import { detachEditor, refreshAdminSection } from "./policyEditor";
 import { detachDelivery, refreshDeliverySection } from "./deliveryPane";
+import {
+  detachRestoration,
+  refreshRestorationSection,
+} from "./restorationPane";
 
 type GroupMenu = XULElement & { value: string };
 
@@ -20,6 +26,7 @@ type GroupMenu = XULElement & { value: string };
 export function refreshPane() {
   refreshDeliverySection();
   refreshAdminSection();
+  refreshRestorationSection();
 }
 
 export function registerPrefsScripts(win: Window) {
@@ -56,7 +63,7 @@ export function registerPrefsScripts(win: Window) {
   };
   const persistGroup = (value: number) => {
     if (getPref("groupID") === value) return;
-    setPref("groupID", value);
+    saveGroup(value);
     addon.data.settingsRevision++;
     addon.data.lastApplied = undefined;
     // Administrator controls follow the selected group's isAdmin, and a
@@ -64,6 +71,7 @@ export function registerPrefsScripts(win: Window) {
     for (const main of Zotero.getMainWindows()) registerWindow(main);
     addon.data.git = {};
     setPublication({ prepared: undefined, message: undefined });
+    setRestorationPreview();
     refreshPane();
   };
   const restoreIfConfigured = () => {
@@ -100,6 +108,7 @@ export function registerPrefsScripts(win: Window) {
       addon.data.prefsWindow = undefined;
       detachEditor();
       detachDelivery();
+      detachRestoration();
     }
   };
   pane.addEventListener("unload", cleanup, { once: true });

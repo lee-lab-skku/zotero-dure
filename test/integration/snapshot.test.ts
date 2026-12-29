@@ -322,8 +322,9 @@ describe("plugin lifecycle and snapshots", function () {
       plugin().data.operation = undefined;
       release();
     }
+    // The queued restoration stops at the newly selected, unconfirmed group.
     await waitFor(
-      () => plugin().data.status.includes("No Zotero Dure snapshot"),
+      () => plugin().data.status.includes("Nothing from this group"),
       "queued restoration of latest settings",
     );
     win = await openSettings();
@@ -625,6 +626,11 @@ describe("plugin lifecycle and snapshots", function () {
     Zotero.Prefs.set(pref, true, true);
     await setRole(group, "member");
     assert.isFalse(group.isAdmin);
+    // An administrator who becomes a member confirms the group first.
+    assert.equal(await plugin().api.restoreSnapshot(), "unconfirmed");
+    assert.isTrue(Zotero.Prefs.get(pref, true));
+    // Profiles that chose the group before confirmation existed have no unconfirmed group.
+    Zotero.Prefs.clear(config.prefsPrefix + ".unconfirmedGroupID", true);
     assert.equal(await plugin().api.restoreSnapshot(), "restored");
     assert.isFalse(Zotero.Prefs.get(pref, true));
     assert.equal(await plugin().api.restoreSnapshot(), "unchanged");
@@ -671,7 +677,7 @@ describe("plugin lifecycle and snapshots", function () {
       assert.match(String(error), /Settings changed/);
       assert.isTrue(Zotero.Prefs.get(pref, true));
       await waitFor(
-        () => plugin().data.status.includes("No Zotero Dure snapshot"),
+        () => plugin().data.status.includes("Nothing from this group"),
         "queued restoration of the newly selected group",
       );
     } finally {
@@ -680,6 +686,7 @@ describe("plugin lifecycle and snapshots", function () {
       plugin().data.operation = undefined;
       attachment.getFilePathAsync = original;
       selectGroup(win, group.id);
+      byID<HTMLButtonElement>(win, "apply")!.click();
       await waitFor(
         () => plugin().data.status.includes("Snapshot restored"),
         "restoration of the original group",
@@ -896,6 +903,94 @@ describe("plugin lifecycle and snapshots", function () {
       Zotero.Sync.Runner.downloadFile = original;
       if (!(await IOUtils.exists(path))) await IOUtils.copy(copy, path);
       await IOUtils.remove(copy);
+    }
+  });
+
+  it("shows a newly selected group's changes and applies them only after confirmation", async function () {
+    const unconfirmed = config.prefsPrefix + ".unconfirmedGroupID";
+    const status = () => plugin().data.status;
+    // Start from another group, so selecting this one is a new choice.
+    Zotero.Prefs.set(config.prefsPrefix + ".groupID", other.id, true);
+    Zotero.Prefs.set(pref, true, true);
+    plugin().data.lastApplied = undefined;
+    let win = await openSettings();
+    try {
+      selectGroup(win, group.id);
+      await waitFor(
+        () => status().includes("Nothing from this group") && !!byID(win, "apply"),
+        "preview of a new group",
+      );
+      const section = byID(win, "restoration")!;
+      assert.include(section.textContent!, group.name);
+      assert.include(section.textContent!, `${pref}: true → false`);
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+
+      // Neither a sync, Check now, nor reopening the pane applies anything.
+      await Zotero.Notifier.trigger(
+        "finish" as _ZoteroTypes.Notifier.Event,
+        "sync",
+        [],
+      );
+      await plugin().data.operation;
+      byID<HTMLButtonElement>(win, "retry")!.click();
+      await waitFor(() => !plugin().data.operation, "check");
+      await closeSettings(win);
+      assert.equal(await plugin().api.restoreSnapshot(), "unconfirmed");
+      win = await openSettings();
+      await waitFor(
+        () => !!byID(win, "restoration")!.textContent!.includes(pref),
+        "preview after reopening",
+      );
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+
+      byID<HTMLButtonElement>(win, "apply")!.click();
+      await waitFor(
+        () => status().includes("Snapshot restored"),
+        "snapshot applied",
+      );
+      assert.isFalse(Zotero.Prefs.get(pref, true));
+      assert.equal(Zotero.Prefs.get(unconfirmed, true), 0);
+      assert.isNull(byID(win, "apply"));
+
+      byID<HTMLButtonElement>(win, "preview-changes")!.click();
+      await waitFor(
+        () =>
+          byID(win, "restoration")!.textContent!.includes("change nothing"),
+        "preview without changes",
+      );
+      // A later preview shows a local change without undoing it.
+      Zotero.Prefs.set(pref, true, true);
+      const preview = await plugin().api.previewRestoration();
+      assert.deepEqual(preview!.changes!.preferences, [
+        { key: pref, before: true, after: false },
+      ]);
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+    } finally {
+      Zotero.Prefs.set(unconfirmed, 0, true);
+      await closeSettings(win);
+    }
+  });
+
+  it("confirms a group before its first snapshot arrives", async function () {
+    const win = await openSettings();
+    try {
+      selectGroup(win, other.id);
+      await waitFor(() => !!byID(win, "apply"), "confirmation button");
+      await waitFor(
+        () =>
+          byID(win, "restoration")!.textContent!.includes("no snapshot"),
+        "preview without a snapshot",
+      );
+      byID<HTMLButtonElement>(win, "apply")!.click();
+      await waitFor(
+        () => plugin().data.status.includes("No Zotero Dure snapshot"),
+        "missing snapshot reported",
+      );
+      assert.isNull(byID(win, "apply"));
+    } finally {
+      await closeSettings(win);
+      Zotero.Prefs.set(config.prefsPrefix + ".groupID", group.id, true);
+      plugin().data.settingsRevision++;
     }
   });
 

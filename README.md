@@ -2,7 +2,8 @@
 
 Zotero Dure is a plugin for sharing settings and add-ons through a Zotero group library.
 An administrator publishes a snapshot from their profile.
-Zotero Dure can apply it automatically as soon as a member without administrator privileges selects that group.
+A member without administrator privileges selects that group, reviews the changes and applies them once.
+Zotero Dure then applies the group's later snapshots automatically.
 The plugin supports Zotero 9 and 10 and its interface is available only in English.
 
 **Before choosing a group, consider whether you trust everyone who can edit its items or files.**
@@ -50,15 +51,18 @@ Publishing requires permission to edit group items and files.
 
 ### Members
 
-Selecting a group can immediately apply its snapshot.
-Zotero Dure also checks after each sync and at startup.
+After you select a group, the **Zotero Dure** pane lists what its snapshot would change.
+Nothing changes until you select **Apply**.
+From then on, Zotero Dure applies the group's snapshots at startup and after each sync without asking again.
 It skips an unchanged snapshot in the same session but reapplies it when you restart Zotero.
 
 Your own publication policy does not filter the snapshot.
 [Protected preferences](guide/settings.md#never-distributed) and preferences omitted from the snapshot keep their values.
 
-1. Sync or restart Zotero if you have yet to receive the snapshot.
-1. Check the status in the **Zotero Dure** pane or select **Check now**.
+1. Sync Zotero if you have yet to receive the snapshot.
+1. Review the changes in the **Zotero Dure** pane and select **Apply**.
+   Select **Preview changes** later to see what restoring would change at that moment.
+1. Check the status in the pane or select **Check now**.
 1. Restart Zotero if an add-on requires it or the status reports changed Better BibTeX files.
 
 If an add-on installation fails, earlier settings stay applied.

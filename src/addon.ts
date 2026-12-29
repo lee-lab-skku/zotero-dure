@@ -2,10 +2,12 @@ import {
   preparePublication,
   publishSnapshot,
   restoreSnapshot,
+  previewRestoration,
   findSnapshots,
   retryPendingPush,
   discardPendingRelease,
   type PreparedPublication,
+  type RestorationPreview,
 } from "./modules/snapshot";
 import type { Detection, GitError } from "./modules/git";
 import { config } from "../package.json";
@@ -33,6 +35,9 @@ export default class Addon {
     publicationListener: undefined as (() => void) | undefined,
     deliveryListener: undefined as (() => void) | undefined,
     previewOnOpen: false,
+    // What restoring would change for a member, as last previewed.
+    restorationPreview: undefined as RestorationPreview | undefined,
+    restorationListener: undefined as (() => void) | undefined,
     // The Git path's last fetch and restored tag, and the last detection.
     git: {} as { tag?: string; fetchError?: GitError },
     detection: undefined as
@@ -46,6 +51,7 @@ export default class Addon {
     preparePublication,
     publishSnapshot,
     restoreSnapshot,
+    previewRestoration,
     findSnapshots,
     retryPendingPush,
     discardPendingRelease,

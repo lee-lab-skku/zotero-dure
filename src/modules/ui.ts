@@ -8,11 +8,13 @@ import {
 import {
   discardPendingRelease,
   preparePublication,
+  previewRestoration,
   publishSnapshot,
   restoreSnapshot,
   retryPendingPush,
   InvalidSnapshotItem,
   type PublicationResult,
+  type RestorationPreview,
 } from "./snapshot";
 import { MultipleSnapshots, PendingSnapshot } from "./format";
 import { GitError, GitMissing, GitSetupError, NETWORK_TIMEOUT } from "./git";
@@ -34,6 +36,12 @@ export function setPublication(update: Partial<typeof addon.data.publication>) {
   addon.data.publication = { ...addon.data.publication, ...update };
   addon.data.publicationListener?.();
   addon.data.deliveryListener?.();
+}
+
+/** Updates the member's preview and lets the open settings pane show it. */
+export function setRestorationPreview(preview?: RestorationPreview) {
+  addon.data.restorationPreview = preview;
+  addon.data.restorationListener?.();
 }
 
 /**
@@ -129,7 +137,13 @@ function publicationMessage(result: PublicationResult) {
   return [...lines, ...result.warnings].join("\n");
 }
 
-type Action = "restore" | "preview" | "publish" | "retry-push" | "discard-push";
+type Action =
+  | "restore"
+  | "preview-changes"
+  | "preview"
+  | "publish"
+  | "retry-push"
+  | "discard-push";
 
 export async function runAction(action: Action) {
   // An administrator's request waits for a running operation, such as the
@@ -138,10 +152,21 @@ export async function runAction(action: Action) {
     while (addon.data.operation) await addon.data.operation;
   if (!addon.data.alive || addon.data.operation) return;
   const operation = (async () => {
-    if (action === "restore") {
+    if (action === "restore" || action === "preview-changes") {
       setStatus(getString("working"));
+      setRestorationPreview();
       try {
-        setStatus(restoreMessage(await restoreSnapshot()));
+        const status =
+          action === "restore" ? await restoreSnapshot() : undefined;
+        // Until the group is confirmed, an open pane shows the preview.
+        if (
+          !status ||
+          (status === "unconfirmed" && addon.data.restorationListener)
+        )
+          setRestorationPreview(await previewRestoration());
+        setStatus(
+          status ? restoreMessage(status) : getString("status-previewed"),
+        );
       } catch (error) {
         setStatus(errorMessage(error));
       }

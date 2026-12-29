@@ -217,7 +217,7 @@ export interface PublicationDiff {
   betterBibtexFiles: ResourceDiff;
 }
 
-function sameBytes(a: Uint8Array, b: Uint8Array) {
+export function sameBytes(a: Uint8Array, b: Uint8Array) {
   if (a.length !== b.length) return false;
   for (let index = 0; index < a.length; index++)
     if (a[index] !== b[index]) return false;

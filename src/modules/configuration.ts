@@ -43,8 +43,30 @@ export function resolveGroup(prompt = false) {
   )
     return;
   const chosen = groups[selected.value];
-  if (chosen) setPref("groupID", chosen.id);
+  if (chosen) saveGroup(chosen.id);
   return chosen;
+}
+
+/**
+ * Selects a group. Nothing is restored from it until the member confirms it,
+ * so they can first see what its snapshot would change.
+ */
+export function saveGroup(id: number) {
+  setPref("groupID", id);
+  setPref("unconfirmedGroupID", id);
+}
+
+/**
+ * Whether the selected group's snapshots may be restored. A profile that
+ * chose its group before confirmation existed has no unconfirmed group, so
+ * it keeps restoring.
+ */
+export function isConfirmed(group: Zotero.Group) {
+  return positiveID(getPref("unconfirmedGroupID")) !== group.id;
+}
+
+export function confirmGroup() {
+  setPref("unconfirmedGroupID", 0);
 }
 
 export class ConfigurationChanged extends Error {}

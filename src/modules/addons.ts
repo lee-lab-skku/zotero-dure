@@ -234,6 +234,31 @@ async function pin(
   );
 }
 
+async function managedExtensions() {
+  return (await getAddonManager().getAllAddons()).filter(
+    (addon: { type: string; isSystem: boolean; isBuiltin: boolean }) =>
+      addon.type === "extension" && !addon.isSystem && !addon.isBuiltin,
+  );
+}
+
+function describeInstalled(addon: {
+  id: string;
+  name?: string;
+  version: string;
+  applyBackgroundUpdates?: number;
+}): InstalledAddon {
+  return {
+    id: addon.id,
+    name: addon.name || addon.id,
+    version: addon.version,
+    autoUpdate: autoUpdateOf(addon.applyBackgroundUpdates),
+  };
+}
+
+export async function installedAddons(): Promise<InstalledAddon[]> {
+  return (await managedExtensions()).map(describeInstalled);
+}
+
 /**
  * Installed extensions that publishing can consider. Each one that the policy
  * selects gets the record to publish, which follows its automatic update
@@ -246,19 +271,8 @@ export async function resolveAddons(
   lookups = LOOKUPS,
 ): Promise<ResolvedAddon[]> {
   const result: ResolvedAddon[] = [];
-  for (const installed of await getAddonManager().getAllAddons()) {
-    if (
-      installed.type !== "extension" ||
-      installed.isSystem ||
-      installed.isBuiltin
-    )
-      continue;
-    const addon: ResolvedAddon = {
-      id: installed.id,
-      name: installed.name || installed.id,
-      version: installed.version,
-      autoUpdate: autoUpdateOf(installed.applyBackgroundUpdates),
-    };
+  for (const installed of await managedExtensions()) {
+    const addon: ResolvedAddon = describeInstalled(installed);
     result.push(addon);
     if (!selectsAddon(policy, installed.id)) continue;
     try {

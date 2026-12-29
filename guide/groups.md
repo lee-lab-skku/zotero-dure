@@ -28,6 +28,7 @@ Use the status to decide what to do next.
 
 | What you see | What happens and what to do |
 | --- | --- |
+| Changes to review | Nothing applies until you review them and select **Apply** |
 | No snapshot | Sync Zotero or ask an administrator to publish if the item is missing or in the trash |
 | Waiting for the file | Check group file syncing and wait for the next sync |
 | The file does not match the item | Wait for the next sync and ask an administrator to check if the mismatch persists |

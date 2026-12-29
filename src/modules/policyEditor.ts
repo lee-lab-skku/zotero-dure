@@ -258,7 +258,7 @@ function valueCell(value: PreferenceValue) {
   );
 }
 
-function formatValue(value: PreferenceValue) {
+export function formatValue(value: PreferenceValue) {
   const shown = JSON.stringify(value);
   return shown.length > 120 ? shown.slice(0, 117) + "…" : shown;
 }

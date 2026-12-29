@@ -20,6 +20,8 @@ invalid-snapshot-member = The group's snapshot item cannot be read, so nothing w
 invalid-snapshot-admin = The group's snapshot item cannot be updated: { $error }. Move it to the trash, sync, and preview again; publishing then creates a new snapshot item.
 status-administrator = Administrator mode: you administer the selected group, so snapshots are not restored here. Choose what a snapshot carries in the publication policy below, then preview and publish it.
 status-unconfigured = Choose your lab's group in these settings.
+status-unconfirmed = Nothing from this group has been applied. Review the changes in these settings, then select Apply.
+status-previewed = Nothing was applied by this preview.
 status-missing = No Zotero Dure snapshot was found in the selected group. Sync Zotero or ask an administrator to publish one.
 status-unchanged = This snapshot has already been applied.
 status-restored = Snapshot restored. Restart Zotero if an add-on requires it.
@@ -29,6 +31,27 @@ status-release = Release { $tag } from the repository.
 status-fetch-failed = The repository could not be fetched, so the release fetched earlier was used.
 unavailable-group = Group not available locally
 settings-changed = Settings changed. The previous operation was stopped.
+
+## Changes for members
+
+restoration-heading = Changes from the snapshot in { $group }
+restoration-confirm = Nothing changes until you select Apply. After that, Zotero Dure applies this group's snapshots automatically at startup and after each sync.
+apply-button = Apply
+preview-changes-button = Preview changes
+restoration-none = Restoring now would change nothing.
+restoration-missing = There is no snapshot to compare with yet.
+restore-preference = { $name }: { $before } → { $after }
+restore-preference-unset = { $name }: not set → { $after }
+restore-file-added = Add { $name }
+restore-file-changed = Replace { $name }
+restore-addon-install = Install { $name } { $version }
+restore-addon-install-newest = Install the newest version of { $name }
+restore-addon-upgrade = Update { $name }: { $before } → { $after }
+restore-addon-downgrade = Go back to an older version of { $name }: { $before } → { $after }
+restore-addon-setting = Set Automatic Updates of { $name } to { $value }
+auto-update-off = Off
+auto-update-default = Default
+auto-update-on = On
 
 ## Publication policy editor
 

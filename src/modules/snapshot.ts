@@ -9,6 +9,7 @@ import {
 } from "./policy";
 import {
   applyAddon,
+  installedAddons,
   parseAddons,
   resolveAddons,
   type AddonRecord,
@@ -17,6 +18,7 @@ import {
   requireAdministrator,
   resolveGroup,
   isAdministrator,
+  isConfirmed,
   readPolicyText,
   ConfigurationChanged,
   deliveryPath,
@@ -68,6 +70,10 @@ import {
   readBetterBibtexFiles,
   writeBetterBibtexFiles,
 } from "./betterBibtex";
+import {
+  compareWithProfile,
+  type RestorationChanges,
+} from "./restorationPreview";
 import { GitError, repositorySettings } from "./git";
 import {
   discardPending,
@@ -1003,6 +1009,8 @@ function snapshotTranslatorTargets(
 export type RestoreStatus =
   | "unconfigured"
   | "administrator"
+  /** The member has not yet confirmed the selected group. */
+  | "unconfirmed"
   | "missing"
   | "missing-release"
   | "unchanged"
@@ -1014,18 +1022,95 @@ async function restore(): Promise<RestoreStatus> {
   const group = resolveGroup(false);
   if (!group) return "unconfigured";
   if (isAdministrator(group)) return "administrator";
-  if (deliveryPath() === "git") return restoreRelease();
+  if (!isConfirmed(group)) return "unconfirmed";
+  const snapshot = await loadSnapshot(group);
+  return typeof snapshot === "string" ? snapshot : apply(snapshot);
+}
+
+type Snapshot = ReturnType<typeof validatePayload>;
+
+/** The validated snapshot on the member's delivery path, or why there is none. */
+async function loadSnapshot(
+  group: Zotero.Group,
+): Promise<Snapshot | "missing" | "missing-release"> {
+  if (deliveryPath() === "git") return loadRelease();
   const snapshot = await locateGroupSnapshot(group.libraryID);
-  if (!snapshot) return "missing";
-  return apply(await readGroupSnapshot(snapshot));
+  return snapshot ? readGroupSnapshot(snapshot) : "missing";
+}
+
+/** What restoring the selected group's snapshot would change now. */
+export interface RestorationPreview {
+  groupName: string;
+  status: "ready" | "missing" | "missing-release";
+  changes?: RestorationChanges;
 }
 
 /**
- * Restores the repository's highest release tag. When the fetch fails, the
- * release fetched last is restored instead and the failure is reported with
+ * Compares the snapshot with this profile without changing it. Returns
+ * nothing where restoration does not apply.
+ */
+async function inspect(): Promise<RestorationPreview | undefined> {
+  const group = resolveGroup(false);
+  if (!group || isAdministrator(group)) return;
+  const groupName = group.name;
+  const snapshot = await loadSnapshot(group);
+  if (typeof snapshot === "string") return { groupName, status: snapshot };
+  const installed = snapshot.translators.length
+    ? ((await Zotero.Translators.getAll()) as {
+        translatorID: string;
+        fileName: string;
+      }[])
+    : [];
+  // Restoration would refuse colliding translators, so the preview does too.
+  snapshotTranslatorTargets(snapshot.translators, installed);
+  const translators = [];
+  for (const { id } of snapshot.translators) {
+    const found = installed.find((entry) => entry.translatorID === id);
+    if (found)
+      translators.push({
+        id,
+        data: await IOUtils.read(
+          PathUtils.join(
+            Zotero.getTranslatorsDirectory().path,
+            found.fileName,
+          ),
+        ),
+      });
+  }
+  const styles = [];
+  if (snapshot.styles.length) await Zotero.Styles.init();
+  for (const { id } of snapshot.styles) {
+    const found = Zotero.Styles.get(id) as { path: string } | false;
+    if (found) styles.push({ id, data: await IOUtils.read(found.path) });
+  }
+  const changes = compareWithProfile(
+    snapshot,
+    {
+      preferences: Object.fromEntries(
+        Object.keys(snapshot.preferences).map((key) => [
+          key,
+          Zotero.Prefs.get(key, true) as PreferenceValue | undefined,
+        ]),
+      ),
+      addons: snapshot.addons.length ? await installedAddons() : [],
+      styles,
+      translators,
+      betterBibtexFiles: await readBetterBibtexFiles(
+        snapshot.betterBibtexFiles.map((file) => file.name),
+      ),
+    },
+    (a, b) => Services.vc.compare(a, b),
+  );
+  ensureAlive();
+  return { groupName, status: "ready", changes };
+}
+
+/**
+ * Reads the repository's highest release tag. When the fetch fails, the
+ * release fetched last is used instead and the failure is reported with
  * it, so a member offline keeps the lab's settings.
  */
-async function restoreRelease(): Promise<RestoreStatus> {
+async function loadRelease(): Promise<Snapshot | "missing-release"> {
   const settings = repositorySettings();
   addon.data.git = {};
   try {
@@ -1043,12 +1128,10 @@ async function restoreRelease(): Promise<RestoreStatus> {
     return "missing-release";
   }
   addon.data.git.tag = release.tag;
-  return apply(await readRelease(release, settings.url.url));
+  return readRelease(release, settings.url.url);
 }
 
-async function apply(
-  snapshot: ReturnType<typeof validatePayload>,
-): Promise<RestoreStatus> {
+async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
   // Match translators by ID so a renamed, newer local copy cannot win
   // Zotero's duplicate-file resolution after restoring the carried version.
   const translators = snapshotTranslatorTargets(
@@ -1136,6 +1219,11 @@ export function publishSnapshot(prepared: PreparedPublication) {
 
 export function restoreSnapshot() {
   return exclusive(restore);
+}
+
+/** Shows what restoring would change in this profile, without changing it. */
+export function previewRestoration() {
+  return exclusive(inspect);
 }
 
 /**

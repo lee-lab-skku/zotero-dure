@@ -2,6 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { config } from "../../package.json";
 import {
+  changesNothing,
+  compareWithProfile,
+  type SnapshotContent,
+} from "../../src/modules/restorationPreview";
+import {
   decideAddon,
   decidePreference,
   emptyPolicy,
@@ -605,4 +610,114 @@ test("comparison reports added, removed, and changed entries", () => {
   assert.equal(first.preferences.added.length, 3);
   assert.deepEqual(first.styles.added, ["s1", "s3"]);
   assert.deepEqual(first.betterBibtexFiles.added, ["lab.csv", "new.csv"]);
+});
+
+test("a member's preview lists only what restoring would change", () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const file = (id: string, content: string) => ({
+    id,
+    name: id + ".file",
+    data: bytes(content),
+  });
+  const pinned = (id: string, version: string) => ({
+    id,
+    autoUpdate: "off" as const,
+    version,
+    spec: `https://example.org/${id}.xpi`,
+  });
+  const following = (id: string, autoUpdate: "default" | "on" = "default") => ({
+    id,
+    autoUpdate,
+    updateURL: `https://example.org/${id}.json`,
+  });
+  const snapshot: SnapshotContent = {
+    preferences: {
+      "extensions.same": 1,
+      "extensions.new": "x",
+      "extensions.changed": false,
+    },
+    addons: [
+      pinned("absent", "2"),
+      pinned("older", "2"),
+      pinned("newer", "2"),
+      pinned("same", "2"),
+      following("follow-absent"),
+      following("follow-present"),
+      following("follow-setting", "on"),
+    ],
+    styles: [file("style-same", "a"), file("style-changed", "b")],
+    translators: [file("translator-new", "c")],
+    betterBibtexFiles: [
+      { name: "same.csv", data: bytes("1") },
+      { name: "unreadable.csv", data: bytes("2") },
+    ],
+  };
+  const installed = (
+    id: string,
+    version: string,
+    autoUpdate: "off" | "default" | "on",
+  ) => ({ id, name: id, version, autoUpdate });
+  const changes = compareWithProfile(
+    snapshot,
+    {
+      preferences: { "extensions.same": 1, "extensions.changed": true },
+      addons: [
+        installed("older", "1", "default"),
+        installed("newer", "10", "off"),
+        installed("same", "2", "off"),
+        installed("follow-present", "1", "default"),
+        installed("follow-setting", "1", "default"),
+      ],
+      styles: [file("style-same", "a"), file("style-changed", "old")],
+      translators: [],
+      betterBibtexFiles: [
+        { name: "same.csv", data: bytes("1") },
+        { name: "unreadable.csv" },
+      ],
+    },
+    (a, b) => Number(a) - Number(b),
+  );
+  assert.deepEqual(changes.preferences, [
+    { key: "extensions.changed", before: true, after: false },
+    { key: "extensions.new", before: undefined, after: "x" },
+  ]);
+  assert.deepEqual(
+    changes.addons.map(({ id, action, after, autoUpdate }) => [
+      id,
+      action,
+      after,
+      autoUpdate,
+    ]),
+    [
+      ["absent", "install", "2", "off"],
+      ["follow-absent", "install", undefined, undefined],
+      ["follow-setting", undefined, undefined, "on"],
+      ["newer", "downgrade", "2", undefined],
+      ["older", "upgrade", "2", "off"],
+    ],
+  );
+  assert.deepEqual(changes.styles, {
+    added: [],
+    replaced: ["style-changed.file"],
+  });
+  assert.deepEqual(changes.translators, {
+    added: ["translator-new.file"],
+    replaced: [],
+  });
+  assert.deepEqual(changes.betterBibtexFiles, {
+    added: [],
+    replaced: ["unreadable.csv"],
+  });
+  assert.equal(changesNothing(changes), false);
+  const none = { added: [], replaced: [] };
+  assert.equal(
+    changesNothing({
+      preferences: [],
+      addons: [],
+      styles: none,
+      translators: none,
+      betterBibtexFiles: none,
+    }),
+    true,
+  );
 });
