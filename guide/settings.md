@@ -92,6 +92,3 @@ To share a citation-key formula with its exception tables, include all of the fo
 
 Opening Better BibTeX settings activates the formula in `citekeyFormatEditing`.
 Without that key, opening the pane can bring back a member's previous formula.
-
-The new formula applies to new citation keys.
-Better BibTeX keeps existing keys until a member refreshes them.
