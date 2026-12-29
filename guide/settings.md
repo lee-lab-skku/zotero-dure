@@ -42,7 +42,8 @@ The plugin never resets preferences omitted from a snapshot.
 ### Preferences
 
 Publishing reads only names starting with `extensions.`, where Zotero and plugins usually keep their settings.
-Only preferences the administrator changed from their defaults can be published.
+Only preferences you changed from their defaults can be published.
+If you later return one to its default, publishing keeps sharing that default for as long as the policy selects it.
 
 1. Enter a branch such as `extensions.zotero.translators.better-bibtex`, then select **Add branch rule**.
 1. Select **Publish only these keys** or **Publish everything except these keys**.

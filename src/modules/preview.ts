@@ -24,6 +24,8 @@ import {
 export interface PreferenceState {
   key: string;
   value: PreferenceValue;
+  /** At its default, and considered because a current snapshot carries it. */
+  atDefault?: true;
 }
 export interface PreferenceOutcome extends PreferenceState {
   decision: PreferenceDecision;
@@ -38,22 +40,25 @@ export interface PreferencePreview {
 }
 
 /**
- * Sorts a profile's changed preferences by what publishing does with them.
- * Pass only preferences changed from their defaults, because publishing
- * never carries defaults.
+ * Sorts a profile's preferences by what publishing does with them. Pass
+ * those changed from their defaults and, marked `atDefault`, those that a
+ * current snapshot carries. Members who received an earlier value need the
+ * default too, and each snapshot that carries it is the reason to carry it
+ * again. One that the policy no longer selects just drops out.
  */
 export function previewPreferences(
   policy: Policy,
-  changed: PreferenceState[],
+  states: PreferenceState[],
 ): PreferencePreview {
   const preview: PreferencePreview = {
     published: [],
     withheld: [],
     uncovered: [],
   };
-  for (const state of [...changed].sort((a, b) => a.key.localeCompare(b.key))) {
+  for (const state of [...states].sort((a, b) => a.key.localeCompare(b.key))) {
     const decision = decidePreference(policy, state.key);
     if (isPublished(decision)) preview.published.push({ ...state, decision });
+    else if (state.atDefault) continue;
     else if (decision.kind === "not-covered") preview.uncovered.push(state);
     else preview.withheld.push({ ...state, decision });
   }

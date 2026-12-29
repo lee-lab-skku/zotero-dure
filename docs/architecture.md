@@ -66,6 +66,19 @@ If the group write fails, [roll back](#group-library) only that publication's ch
 If the push fails, keep the committed and tagged release locally as pending.
 A retry or the next publication pushes it first.
 
+## Preferences at their defaults
+
+Publishing leaves out preferences that the administrator never changed, because a snapshot of every default would freeze settings nobody chose.
+A selected preference that a destination's current snapshot carries is published even at its default.
+Otherwise a member who received the earlier value would keep it after the administrator returned to the default.
+
+- **No separate record** &mdash; Each snapshot carries such a preference again, so its presence is the only record needed.
+  Members who missed a snapshot still receive the default from a later one.
+- **Value** &mdash; Take only the name from the current snapshot and the value from the administrator's profile.
+  A snapshot that a member altered therefore cannot pass its values on.
+- **End** &mdash; Removing the preference from the policy stops publishing it.
+  A missing or unreadable current snapshot also ends it, so the preview warns when it cannot read one.
+
 ## Group library
 
 A group has one [snapshot item and attachment](snapshot.md#group-snapshot-item).

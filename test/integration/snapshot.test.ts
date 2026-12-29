@@ -397,6 +397,43 @@ describe("plugin lifecycle and snapshots", function () {
     );
   });
 
+  it("keeps publishing a carried preference after it returns to its default", async function () {
+    const publishDefault = async () => {
+      const prepared = await plugin().api.preparePublication();
+      const result = await plugin().api.publishSnapshot(prepared);
+      return {
+        diff: prepared.destinations[0].diff.preferences,
+        carried: await readPayload(
+          Zotero.Items.get(result.itemID!) as Zotero.Item,
+          "preferences.json",
+        ),
+      };
+    };
+    try {
+      Zotero.Prefs.clear(pref, true);
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+      const first = await publishDefault();
+      assert.deepEqual(first.carried, { [pref]: true });
+      assert.deepEqual(first.diff.changed, [
+        { key: pref, before: false, after: true },
+      ]);
+      // The snapshot now matches the profile and still carries the default,
+      // so members who missed the first one receive it from the second.
+      assert.deepEqual((await publishDefault()).carried, { [pref]: true });
+
+      Zotero.Prefs.set(POLICY_PREF, "", true);
+      const removed = await publishDefault();
+      assert.deepEqual(removed.carried, {});
+      // Selecting it again does not bring back a default nobody carries.
+      Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
+      assert.deepEqual((await publishDefault()).carried, {});
+    } finally {
+      Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
+      Zotero.Prefs.set(pref, false, true);
+      await publishDefault();
+    }
+  });
+
   it("rejects a prepared publication after the policy or the newest snapshot changes", async function () {
     const stale = await plugin().api.preparePublication();
     Zotero.Prefs.set(
@@ -586,7 +623,7 @@ describe("plugin lifecycle and snapshots", function () {
     before.attachment.attachmentSyncState = "in_sync";
     await before.attachment.saveTx({ skipDateModifiedUpdate: true });
 
-    // Its default value, so the next snapshot carries no preference.
+    // Its default value, which the next snapshot carries on.
     Zotero.Prefs.set(pref, true, true);
     const sync = observeSync();
     let second;
@@ -602,7 +639,9 @@ describe("plugin lifecycle and snapshots", function () {
     const after = await bundleOf(item);
     assert.equal(after.attachment.key, before.attachment.key);
     assert.equal(after.path, before.path);
-    assert.deepEqual(await readPayload(item, "preferences.json"), {});
+    assert.deepEqual(await readPayload(item, "preferences.json"), {
+      [pref]: true,
+    });
     const digest = await sha256(after.path);
     assert.notEqual(digest, oldDigest);
     assert.equal(item.getField("extra"), snapshotExtra(digest));

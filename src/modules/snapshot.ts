@@ -373,19 +373,30 @@ function releaseKey(release: GitRelease) {
 /**
  * Reads the profile's state and decides what a snapshot would carry. Values
  * and file contents are captured now, so the confirmed publication is the
- * one previewed even if the profile changes before publishing. `earlier`
- * holds the add-on records of the destinations' current snapshots.
+ * one previewed even if the profile changes before publishing. `current`
+ * holds the destinations' current snapshots, as far as they can be read.
  */
-async function capture(policy: Policy, earlier: AddonRecord[]) {
-  const changed: PreferenceState[] = [];
+async function capture(policy: Policy, current: PublicationContent[]) {
+  const carried = new Set(
+    current.flatMap((content) => Object.keys(content.preferences)),
+  );
+  const states: PreferenceState[] = [];
   for (const key of Services.prefs.getChildList(PREFERENCE_ROOT + ".")) {
-    if (!Services.prefs.prefHasUserValue(key)) continue;
+    const changed = Services.prefs.prefHasUserValue(key);
+    if (!changed && !carried.has(key)) continue;
     const value: unknown = Zotero.Prefs.get(key, true);
-    if (isPreferenceValue(value)) changed.push({ key, value });
+    if (isPreferenceValue(value))
+      states.push(changed ? { key, value } : { key, value, atDefault: true });
   }
-  const preferences = previewPreferences(policy, changed);
+  const preferences = previewPreferences(policy, states);
 
-  const addons = previewAddons(policy, await resolveAddons(policy, earlier));
+  const addons = previewAddons(
+    policy,
+    await resolveAddons(
+      policy,
+      current.flatMap((content) => content.addons),
+    ),
+  );
 
   await Zotero.Styles.init();
   const installedStyles = (
@@ -652,7 +663,7 @@ async function prepare(): Promise<PreparedPublication> {
   }
   const captured = await capture(
     stored.policy,
-    current.flatMap((entry) => entry.content?.addons ?? []),
+    current.flatMap((entry) => entry.content ?? []),
   );
   // A file that cannot be carried stops the preview rather than publishing.
   payloadFiles(captured.content);

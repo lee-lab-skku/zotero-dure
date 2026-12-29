@@ -90,7 +90,7 @@ Each error includes the field path, such as `preferences[0].mode`, for display i
 
 ## Selection rules
 
-Only preferences changed from their defaults can be published.
+Only preferences changed from their defaults, or [carried by a current snapshot](architecture.md#preferences-at-their-defaults), can be published.
 For each unprotected name, consider only rules where the branch followed by a dot is a prefix of that name.
 Choose the longest such branch if one exists.
 The rest of the name is the key relative to that branch.

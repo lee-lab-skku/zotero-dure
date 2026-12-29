@@ -419,6 +419,38 @@ test("preview sorts changed preferences into published, withheld with reasons, a
   assert.equal(empty.withheld[0].decision.kind, "protected");
 });
 
+test("a carried preference stays published at its default while the policy selects it", () => {
+  const key = "extensions.zotero.automaticSnapshots";
+  const state = { key, value: true, atDefault: true as const };
+  const selecting: Policy = {
+    ...emptyPolicy(),
+    preferences: [
+      {
+        branch: "extensions.zotero",
+        mode: "include",
+        keys: [{ key: "automaticSnapshots" }],
+      },
+    ],
+  };
+  const preview = previewPreferences(selecting, [state]);
+  assert.deepEqual(
+    preview.published.map(({ key, value, atDefault }) => [
+      key,
+      value,
+      atDefault,
+    ]),
+    [[key, true, true]],
+  );
+  // Neither list of changed preferences shows one that is at its default.
+  for (const other of [
+    previewPreferences(emptyPolicy(), [state]),
+    previewPreferences(selecting, [
+      { ...state, key: "extensions.zotero.dataDir", value: "" },
+    ]),
+  ])
+    assert.deepEqual(other, { published: [], withheld: [], uncovered: [] });
+});
+
 test("preview of add-ons, styles, and translators", () => {
   const addons = previewAddons(policy, [
     {

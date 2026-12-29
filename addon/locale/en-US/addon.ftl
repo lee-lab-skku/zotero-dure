@@ -112,6 +112,7 @@ decision-listed = Published: listed by the rule for { $branch }.
 decision-not-listed = Not published: the rule for { $branch } publishes only its listed keys.
 decision-excluded = Not published: excluded by the rule for { $branch }.
 decision-not-excluded = Published: the rule for { $branch } publishes everything except its listed keys.
+decision-at-default = { $decision } It is at its default, and stays published because the current snapshot carries it.
 with-reason = { $message } Reason: { $reason }
 
 ## Preview and comparison
@@ -154,7 +155,7 @@ comparison-heading-git = Changes since the repository's newest release
 comparison-release = Newest release: { $tag }
 comparison-release-pending = Newest release: { $tag }, committed here but not pushed yet
 comparison-first = This destination has no snapshot yet, so everything is new.
-comparison-unreadable = The current snapshot could not be read, so everything counts as new: { $error }
+comparison-unreadable = The current snapshot could not be read, so everything counts as new, and preferences that it carries are left out if they are at their defaults here: { $error }
 comparison-unchanged = Nothing changes.
 change-added = Added { $name } = { $value }
 change-removed = Removed { $name } (was { $value })

@@ -840,7 +840,11 @@ function renderPreview() {
           preferences.published.map((entry) => [
             code(entry.key),
             valueCell(entry.value),
-            describeDecision(entry.decision),
+            entry.atDefault
+              ? text("decision-at-default", {
+                  decision: describeDecision(entry.decision),
+                })
+              : describeDecision(entry.decision),
           ]),
         )
       : note(text("none")),
