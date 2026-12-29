@@ -8,7 +8,7 @@ import {
   type PreferenceValue,
 } from "./policy";
 import {
-  installAddon,
+  applyAddon,
   parseAddons,
   resolveAddons,
   type AddonRecord,
@@ -100,6 +100,12 @@ export class InvalidPolicy extends Error {}
  * policy, or a destination's current snapshot, so it must be prepared again.
  */
 export class StalePublication extends Error {}
+
+/**
+ * A prepared publication lacks an exact download that a selected add-on
+ * needs, so the administrator has to decide how to go on.
+ */
+export class BlockedPublication extends Error {}
 
 /**
  * A group snapshot item that publishing cannot update and members cannot
@@ -327,6 +333,8 @@ export interface PreparedPublication {
   destinations: DestinationComparison[];
   /** Selected add-ons and data files that publishing leaves out. */
   warnings: string[];
+  /** Selected add-ons without the exact download that they need. */
+  blocked: string[];
 }
 
 /**
@@ -346,6 +354,12 @@ export interface DestinationComparison {
   diff: PublicationDiff;
 }
 
+/** A destination's current snapshot, read before the profile is captured. */
+interface CurrentSnapshot {
+  comparison: Omit<DestinationComparison, "diff">;
+  content?: PublicationContent;
+}
+
 function releaseKey(release: GitRelease) {
   return release.tag + ":" + release.object;
 }
@@ -353,9 +367,10 @@ function releaseKey(release: GitRelease) {
 /**
  * Reads the profile's state and decides what a snapshot would carry. Values
  * and file contents are captured now, so the confirmed publication is the
- * one previewed even if the profile changes before publishing.
+ * one previewed even if the profile changes before publishing. `earlier`
+ * holds the add-on records of the destinations' current snapshots.
  */
-async function capture(policy: Policy) {
+async function capture(policy: Policy, earlier: AddonRecord[]) {
   const changed: PreferenceState[] = [];
   for (const key of Services.prefs.getChildList(PREFERENCE_ROOT + ".")) {
     if (!Services.prefs.prefHasUserValue(key)) continue;
@@ -364,7 +379,7 @@ async function capture(policy: Policy) {
   }
   const preferences = previewPreferences(policy, changed);
 
-  const addons = previewAddons(policy, await resolveAddons(policy));
+  const addons = previewAddons(policy, await resolveAddons(policy, earlier));
 
   await Zotero.Styles.init();
   const installedStyles = (
@@ -428,11 +443,7 @@ async function capture(policy: Policy) {
         preferences.published.map((entry) => [entry.key, entry.value]),
       ),
     ),
-    addons: addons.published.map(({ id, version, spec }) => ({
-      id,
-      version,
-      spec,
-    })),
+    addons: addons.published.map(({ record }) => record),
     styles: await read(styles, installedStyles),
     translators: await read(translators, installedTranslators),
     betterBibtexFiles: betterBibtexFiles.published.map(({ name, data }) => ({
@@ -440,11 +451,18 @@ async function capture(policy: Policy) {
       data,
     })),
   };
+  const describe = (entry: AddonPreview["unavailable"][number]) =>
+    entry.name + ": " + entry.problem;
   return {
     content,
     preview: { preferences, addons, styles, translators, betterBibtexFiles },
+    blocked: addons.unavailable
+      .filter((entry) => entry.autoUpdate === "off")
+      .map(describe),
     warnings: [
-      ...addons.unavailable.map((entry) => entry.name + ": " + entry.problem),
+      ...addons.unavailable
+        .filter((entry) => entry.autoUpdate !== "off")
+        .map(describe),
       ...betterBibtexFiles.unavailable.map(
         (entry) => entry.name + ": " + entry.problem,
       ),
@@ -566,16 +584,15 @@ async function readRelease(release: GitRelease, url: string) {
   }
 }
 
-async function compare(
+async function readCurrent(
   destination: Destination,
   group: Zotero.Group,
-  content: PublicationContent,
-): Promise<DestinationComparison> {
-  let previous: PublicationContent | undefined;
+): Promise<CurrentSnapshot> {
+  let content: PublicationContent | undefined;
   let previousError: string | undefined;
   const read = async (reader: () => Promise<PublicationContent>) => {
     try {
-      previous = await reader();
+      content = await reader();
     } catch (error) {
       if (error instanceof ConfigurationChanged) throw error;
       previousError = String(error);
@@ -588,10 +605,12 @@ async function compare(
     if (snapshot) await read(() => readGroupSnapshot(snapshot));
     requireSyncedFile(snapshot);
     return {
-      destination,
-      previous: snapshot && groupKey(snapshot),
-      previousError,
-      diff: diffPublications(previous, content),
+      comparison: {
+        destination,
+        previous: snapshot && groupKey(snapshot),
+        previousError,
+      },
+      content,
     };
   }
   const settings = repositorySettings();
@@ -599,12 +618,14 @@ async function compare(
   const release = newestRelease(await releases(settings));
   if (release) await read(() => readRelease(release, settings.url.url));
   return {
-    destination,
-    previous: release && releaseKey(release),
-    previousTag: release?.tag,
-    previousPending: release?.pending,
-    previousError,
-    diff: diffPublications(previous, content),
+    comparison: {
+      destination,
+      previous: release && releaseKey(release),
+      previousTag: release?.tag,
+      previousPending: release?.pending,
+      previousError,
+    },
+    content,
   };
 }
 
@@ -618,15 +639,18 @@ async function prepare(): Promise<PreparedPublication> {
       "The stored publication policy is invalid, so publishing is blocked: " +
         stored.error,
     );
-  const captured = await capture(stored.policy);
+  const current: CurrentSnapshot[] = [];
+  for (const destination of destinations) {
+    current.push(await readCurrent(destination, group));
+    ensureAlive();
+  }
+  const captured = await capture(
+    stored.policy,
+    current.flatMap((entry) => entry.content?.addons ?? []),
+  );
   // A file that cannot be carried stops the preview rather than publishing.
   payloadFiles(captured.content);
   ensureAlive();
-  const comparisons: DestinationComparison[] = [];
-  for (const destination of destinations) {
-    comparisons.push(await compare(destination, group, captured.content));
-    ensureAlive();
-  }
   return {
     groupID: group.id,
     groupName: group.name,
@@ -635,7 +659,10 @@ async function prepare(): Promise<PreparedPublication> {
     emptyPolicy: isEmptyPolicy(stored.policy),
     createdAt: new Date().toISOString(),
     ...captured,
-    destinations: comparisons,
+    destinations: current.map(({ comparison, content }) => ({
+      ...comparison,
+      diff: diffPublications(content, captured.content),
+    })),
   };
 }
 
@@ -797,6 +824,8 @@ async function pushRecorded(
 async function publish(
   prepared: PreparedPublication,
 ): Promise<PublicationResult> {
+  if (prepared.blocked.length)
+    throw new BlockedPublication(prepared.blocked.join("\n"));
   const destinations = publishingDestinations();
   const group = requirePublishingGroup(false, destinations);
   if (
@@ -1061,7 +1090,7 @@ async function apply(
   );
   for (const record of ordered) {
     ensureAlive();
-    await installAddon(
+    await applyAddon(
       record,
       () =>
         addon.data.alive &&

@@ -50,11 +50,13 @@ The Git steps apply only to builds with [Git delivery](git-delivery.md) and a se
 
 1. Read the stored [publication policy](policy.md) each time you prepare a snapshot.
    If validation fails, block publishing and show the error without substituting another policy.
-1. Capture preference values, add-on records, styles, translators and Better BibTeX data files in memory.
-   Warn and omit selected add-ons without exact-version HTTPS downloads and selected Better BibTeX files that fail the [payload checks](snapshot.md#payload-files).
-   Stop preparation if a payload file is not UTF-8 text, because the group bundle carries each file as text.
-1. Compare the capture with each destination's current snapshot for the preview.
+1. Read each destination's current snapshot.
    Use the group's snapshot item and the repository's highest release tag, including a pending release.
+1. Capture preference values, add-on records, styles, translators and Better BibTeX data files in memory.
+   Warn and omit selected Better BibTeX files that fail the [payload checks](snapshot.md#payload-files) and selected add-ons that members could not install.
+   Block publishing if an add-on needs an [exact download](#add-on-installation) and has none.
+   Stop preparation if a payload file is not UTF-8 text, because the group bundle carries each file as text.
+1. Compare the capture with the current snapshots for the preview.
 1. After confirmation, check every destination against the preview.
    Reject the preparation if the group, policy, destinations or any destination's current snapshot changed.
 1. Publish exactly the confirmed files.
@@ -148,9 +150,26 @@ It reads `charmap.csv` only at startup.
 
 ### Add-on installation
 
-Members receive exactly the add-on versions the publisher had.
+The administrator's automatic update setting for an add-on in Zotero decides whether members get an exact version.
+Update manifests often list only the newest version.
+Requiring the administrator's version for every add-on would therefore drop one from the snapshot as soon as a newer version appeared.
+It would also undo the updates that members' Zotero installs.
 
-- **Capture** &mdash; Record the download that the add-on's HTTPS update manifest lists for the installed version, and skip update URLs on `.invalid` hosts.
-- **Same version** &mdash; Skip an add-on whose installed version matches the record.
+| Administrator's setting | Snapshot carries | Members |
+| --- | --- | --- |
+| **Default** or **On** | The HTTPS update manifest's URL | Keep any installed version, or install the newest compatible one |
+| **Off** | The administrator's version and its HTTPS download | Install exactly that version, even over a newer one |
+
+These rules apply to add-ons.
+
+- **Update setting** &mdash; Members receive the setting itself too.
+  Without it, Zotero could update an add-on that is **Off**, and the next restoration would undo the update.
+  Set it on an installed add-on before installing another version, because Zotero keeps it across versions.
+- **Newest version** &mdash; Let Zotero's own update checker choose it, so members get the version that Zotero would update them to.
+  The administrator may not have tested that version.
+- **Exact download** &mdash; Look for the installed version in the update manifest first.
+  Otherwise reuse the download that a destination's current snapshot carries for the same version.
+  Any member who can edit the group could have changed that URL, so use it only if its file is identical to the administrator's installed package.
+- **Missing exact download** &mdash; Block publishing instead of omitting the add-on, because **Off** says that the version matters.
 - **Verification** &mdash; Check the downloaded add-on's ID and version before installation continues, and cancel it on a mismatch.
 - **Self-update** &mdash; Install Zotero Dure itself last, because updating it can shut down the running plugin.

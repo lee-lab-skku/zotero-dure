@@ -2,7 +2,7 @@ import { config } from "../../package.json";
 import { getString } from "../utils/locale";
 import type { FluentMessageId } from "../../typings/i10n";
 import { isAdministrator, savePolicy, storedPolicy } from "./configuration";
-import { getAddonManager } from "./addons";
+import { getAddonManager, type AddonRecord } from "./addons";
 import { listBetterBibtexFiles } from "./betterBibtex";
 import {
   PROTECTIONS,
@@ -261,6 +261,13 @@ function valueCell(value: PreferenceValue) {
 function formatValue(value: PreferenceValue) {
   const shown = JSON.stringify(value);
   return shown.length > 120 ? shown.slice(0, 117) + "…" : shown;
+}
+
+/** What members get for an add-on record. */
+function describeAddon(record: AddonRecord) {
+  return record.autoUpdate === "off"
+    ? text("addon-exact", { version: record.version })
+    : text(record.autoUpdate === "on" ? "addon-follow-on" : "addon-follow");
 }
 
 // Preferences -----------------------------------------------------------
@@ -882,10 +889,23 @@ function renderPreview() {
     element("h3", {}, text("preview-addons")),
     bulletList([
       ...addons.published.map((entry) =>
-        text("addon-published", { name: entry.name, version: entry.version }),
+        entry.newest
+          ? text("addon-published-newest", {
+              name: entry.name,
+              rule: describeAddon(entry.record),
+              version: entry.version,
+              newest: entry.newest,
+            })
+          : text("addon-published", {
+              name: entry.name,
+              rule: describeAddon(entry.record),
+            }),
       ),
       ...addons.unavailable.map((entry) =>
-        text("addon-unavailable", { name: entry.name, problem: entry.problem }),
+        text(
+          entry.autoUpdate === "off" ? "addon-blocked" : "addon-unavailable",
+          { name: entry.name, problem: entry.problem },
+        ),
       ),
       ...addons.missing.map((entry) =>
         text("resource-missing", { id: entry.id }),
@@ -1005,16 +1025,19 @@ function renderComparison(
         }),
       ),
       ...diff.addons.added.map((entry) =>
-        text("change-addon-added", { id: entry.id, version: entry.version }),
+        text("change-addon-added", {
+          id: entry.id,
+          rule: describeAddon(entry),
+        }),
       ),
       ...diff.addons.removed.map((entry) =>
-        text("change-addon-removed", { id: entry.id, version: entry.version }),
+        text("change-addon-removed", { id: entry.id }),
       ),
       ...diff.addons.changed.map((entry) =>
         text("change-addon-changed", {
           id: entry.id,
-          before: entry.before.version,
-          after: entry.after.version,
+          before: describeAddon(entry.before),
+          after: describeAddon(entry.after),
         }),
       ),
       ...(["styles", "translators", "betterBibtexFiles"] as const).flatMap(
@@ -1049,7 +1072,8 @@ function renderPublication() {
   const publish = root.querySelector(
     "#" + config.addonRef + "-confirm-publish",
   ) as HTMLButtonElement | null;
-  if (publish) publish.disabled = !addon.data.publication.prepared;
+  const { prepared } = addon.data.publication;
+  if (publish) publish.disabled = !prepared || !!prepared.blocked.length;
 }
 
 // Whole editor ----------------------------------------------------------

@@ -1,19 +1,50 @@
 import { isRecord } from "./policy";
 import { selectsAddon, type Policy } from "./publicationPolicy";
 
-export interface AddonRecord {
+/** An add-on's automatic update setting in Zotero's add-on manager. */
+export type AutoUpdate = "off" | "default" | "on";
+
+// AddonManager's AUTOUPDATE_DISABLE, AUTOUPDATE_DEFAULT and AUTOUPDATE_ENABLE.
+const AUTO_UPDATE_VALUES: Record<AutoUpdate, number> = {
+  off: 0,
+  default: 1,
+  on: 2,
+};
+
+export function autoUpdateOf(value: unknown): AutoUpdate {
+  if (value === AUTO_UPDATE_VALUES.off) return "off";
+  return value === AUTO_UPDATE_VALUES.on ? "on" : "default";
+}
+
+/** One version of an add-on and the download that provides it. */
+export interface AddonDownload {
   id: string;
   version: string;
   spec: string;
 }
+/** Members install exactly this version, even over a newer one. */
+export interface PinnedAddon extends AddonDownload {
+  autoUpdate: "off";
+}
+/** Members keep any version they have, and Zotero keeps it up to date. */
+export interface FollowingAddon {
+  id: string;
+  autoUpdate: "default" | "on";
+  updateURL: string;
+}
+export type AddonRecord = PinnedAddon | FollowingAddon;
+
 export interface InstalledAddon {
   id: string;
   name: string;
   version: string;
+  autoUpdate: AutoUpdate;
 }
-/** An installed add-on, with its exact-version download when one was found. */
+/** An installed add-on, with the record to publish when one could be made. */
 export interface ResolvedAddon extends InstalledAddon {
-  spec?: string;
+  record?: AddonRecord;
+  /** The version that members without a following add-on would install now. */
+  newest?: string;
   problem?: string;
 }
 
@@ -27,22 +58,26 @@ export function secureURL(value: unknown): value is string {
   }
 }
 
+function parseAddon(entry: unknown): AddonRecord | undefined {
+  if (!isRecord(entry) || typeof entry.id !== "string" || !entry.id) return;
+  const { id, autoUpdate, version, spec, updateURL } = entry;
+  if (autoUpdate === "off") {
+    if (typeof version === "string" && version && secureURL(spec))
+      return { id, autoUpdate, version, spec };
+  } else if (autoUpdate === "default" || autoUpdate === "on") {
+    if (secureURL(updateURL)) return { id, autoUpdate, updateURL };
+  }
+}
+
 export function parseAddons(value: unknown): AddonRecord[] {
   if (!Array.isArray(value)) throw new Error("Invalid addons.json");
   const seen = new Set<string>();
   return value.map((entry: unknown) => {
-    if (
-      !isRecord(entry) ||
-      typeof entry.id !== "string" ||
-      !entry.id ||
-      typeof entry.version !== "string" ||
-      !entry.version ||
-      !secureURL(entry.spec) ||
-      seen.has(entry.id)
-    )
+    const record = parseAddon(entry);
+    if (!record || seen.has(record.id))
       throw new Error("Invalid or duplicate add-on record");
-    seen.add(entry.id);
-    return { id: entry.id, version: entry.version, spec: entry.spec };
+    seen.add(record.id);
+    return record;
   });
 }
 
@@ -77,12 +112,139 @@ export function getAddonManager() {
 }
 
 /**
- * Installed extensions that publishing can consider, each with the download
- * that its HTTPS update manifest lists for the installed version. Downloads
- * are looked up only for add-ons that the policy selects; a selected add-on
- * without one carries the problem instead.
+ * The newest version in an update manifest that this Zotero can install. The
+ * choice is left to the update checker of Zotero's add-on manager, so members
+ * get the version that Zotero itself would update them to.
  */
-export async function resolveAddons(policy: Policy): Promise<ResolvedAddon[]> {
+export async function findNewestDownload(
+  id: string,
+  updateURL: string,
+): Promise<AddonDownload> {
+  const { AddonUpdateChecker } = ChromeUtils.importESModule(
+    "resource://gre/modules/addons/AddonUpdateChecker.sys.mjs",
+  );
+  const updates = await new Promise<unknown[]>((resolve, reject) => {
+    AddonUpdateChecker.checkForUpdates(id, updateURL, {
+      onUpdateCheckComplete: resolve,
+      onUpdateCheckError: (status: number) =>
+        reject(new Error("The update manifest could not be read: " + status)),
+    });
+  });
+  // Every version is newer than 0, so this considers all listed versions.
+  const newest = await AddonUpdateChecker.getNewestCompatibleUpdate(updates, {
+    id,
+    version: "0",
+  });
+  if (!newest || !secureURL(newest.updateURL))
+    throw new Error(
+      "The update manifest lists no compatible version with an HTTPS download",
+    );
+  return { id, version: newest.version, spec: newest.updateURL };
+}
+
+/** An add-on as the add-on manager returns it, as far as publishing reads it. */
+interface ManagedAddon {
+  id: string;
+  version: string;
+  updateURL?: string | null;
+  getResourceURI?: () => { spec: string };
+}
+
+async function findExactDownload(installed: ManagedAddon) {
+  if (!hasUpdateManifest(installed.updateURL)) return;
+  const response = await Zotero.HTTP.request("GET", installed.updateURL, {
+    responseType: "json",
+    timeout: 30000,
+  });
+  return findVersionURL(response.response, installed.id, installed.version);
+}
+
+/** Whether a URL serves the same bytes as the installed add-on's package. */
+export async function servesInstalledPackage(
+  spec: string,
+  installed: ManagedAddon,
+) {
+  // A packed add-on's root is jar:file:///…/ID.xpi!/ in the profile.
+  const root = installed.getResourceURI?.().spec || "";
+  const packed = root.match(/^jar:(file:.+)!\/$/);
+  if (!packed) return false;
+  const file = Services.io
+    .newURI(packed[1])
+    .QueryInterface!(Ci.nsIFileURL).file;
+  const response = await Zotero.HTTP.request("GET", spec, {
+    responseType: "arraybuffer",
+    timeout: 60000,
+  });
+  const served = new Uint8Array(response.response as ArrayBuffer);
+  const own = await IOUtils.read(file.path);
+  return (
+    served.length === own.length &&
+    served.every((byte, index) => byte === own[index])
+  );
+}
+
+function hasUpdateManifest(value: unknown): value is string {
+  return secureURL(value) && !new URL(value).hostname.endsWith(".invalid");
+}
+
+/** Lookups that need the network, replaced in tests. */
+const LOOKUPS = { findNewestDownload, findExactDownload, servesInstalledPackage };
+
+/**
+ * The record for an add-on whose automatic updates are off. Update manifests
+ * often list only the newest version, so a download that an earlier snapshot
+ * carried for the same version is the fallback. Anyone who can edit the group
+ * could have changed it, so it has to serve the installed package.
+ */
+async function pin(
+  installed: ManagedAddon,
+  earlier: AddonRecord[],
+  lookups: typeof LOOKUPS,
+): Promise<PinnedAddon> {
+  const { id, version } = installed;
+  const pinned = (spec: string): PinnedAddon => ({
+    id,
+    autoUpdate: "off",
+    version,
+    spec,
+  });
+  let failure = "";
+  try {
+    const spec = await lookups.findExactDownload(installed);
+    if (spec) return pinned(spec);
+  } catch (error) {
+    failure = ` (${String(error)})`;
+  }
+  for (const record of earlier) {
+    if (
+      record.id !== id ||
+      record.autoUpdate !== "off" ||
+      record.version !== version
+    )
+      continue;
+    try {
+      if (await lookups.servesInstalledPackage(record.spec, installed))
+        return pinned(record.spec);
+    } catch (error) {
+      failure = ` (${String(error)})`;
+    }
+  }
+  throw new Error(
+    `No download was found for the installed version ${version}${failure}`,
+  );
+}
+
+/**
+ * Installed extensions that publishing can consider. Each one that the policy
+ * selects gets the record to publish, which follows its automatic update
+ * setting, or the problem that prevents one. `earlier` holds the add-on
+ * records of the destinations' current snapshots.
+ */
+export async function resolveAddons(
+  policy: Policy,
+  earlier: AddonRecord[] = [],
+  lookups = LOOKUPS,
+): Promise<ResolvedAddon[]> {
   const result: ResolvedAddon[] = [];
   for (const installed of await getAddonManager().getAllAddons()) {
     if (
@@ -95,43 +257,65 @@ export async function resolveAddons(policy: Policy): Promise<ResolvedAddon[]> {
       id: installed.id,
       name: installed.name || installed.id,
       version: installed.version,
+      autoUpdate: autoUpdateOf(installed.applyBackgroundUpdates),
     };
     result.push(addon);
     if (!selectsAddon(policy, installed.id)) continue;
     try {
-      if (
-        !secureURL(installed.updateURL) ||
-        new URL(installed.updateURL).hostname.endsWith(".invalid")
-      )
-        throw new Error("No HTTPS update manifest");
-      const response = await Zotero.HTTP.request("GET", installed.updateURL, {
-        responseType: "json",
-        timeout: 30000,
-      });
-      const spec = findVersionURL(
-        response.response,
-        installed.id,
-        installed.version,
-      );
-      if (!spec)
-        throw new Error(
-          "Installed version has no published download: " + installed.version,
-        );
-      addon.spec = spec;
+      if (addon.autoUpdate === "off")
+        addon.record = await pin(installed, earlier, lookups);
+      else {
+        if (!hasUpdateManifest(installed.updateURL))
+          throw new Error("No HTTPS update manifest");
+        const { id, updateURL } = installed;
+        addon.newest = (
+          await lookups.findNewestDownload(id, updateURL)
+        ).version;
+        addon.record = { id, autoUpdate: addon.autoUpdate, updateURL };
+      }
     } catch (error) {
-      addon.problem = String(error);
+      addon.problem = error instanceof Error ? error.message : String(error);
     }
   }
   return result;
 }
 
-export async function installAddon(
+type InstallManager = Pick<
+  ReturnType<typeof getAddonManager>,
+  "getAddonByID" | "getInstallForURL"
+>;
+
+/**
+ * Brings a member's add-on in line with its record: the automatic update
+ * setting, and the exact version or, for a following add-on, any version.
+ */
+export async function applyAddon(
   record: AddonRecord,
   alive: () => boolean,
-  manager: Pick<
-    ReturnType<typeof getAddonManager>,
-    "getAddonByID" | "getInstallForURL"
-  > = getAddonManager(),
+  manager: InstallManager = getAddonManager(),
+  findNewest = findNewestDownload,
+) {
+  const setting = AUTO_UPDATE_VALUES[record.autoUpdate];
+  const current = await manager.getAddonByID(record.id);
+  // Zotero keeps the setting when it installs another version. Setting it
+  // first also covers this plugin, which its own update can stop.
+  if (current) current.applyBackgroundUpdates = setting;
+  if (record.autoUpdate === "off") await installAddon(record, alive, manager);
+  else if (!current)
+    await installAddon(
+      await findNewest(record.id, record.updateURL),
+      alive,
+      manager,
+    );
+  if (current) return;
+  const installed = await manager.getAddonByID(record.id);
+  if (installed) installed.applyBackgroundUpdates = setting;
+}
+
+export async function installAddon(
+  record: AddonDownload,
+  alive: () => boolean,
+  manager: InstallManager = getAddonManager(),
 ) {
   const current = await manager.getAddonByID(record.id);
   if (current?.version === record.version) return;

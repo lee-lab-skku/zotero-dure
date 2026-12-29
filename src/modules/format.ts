@@ -6,12 +6,12 @@ import { isBetterBibtexFileName } from "./betterBibtex";
 export const SNAPSHOT_TITLE = "Zotero Dure snapshot";
 /**
  * The group library's format: one item whose single attachment is the
- * bundle. Format 1, an attachment per payload file, was never released and
- * is no longer read.
+ * bundle. Version 0.1.0 used format 2, whose add-on records always carried
+ * an exact version.
  */
-export const GROUP_FORMAT = 2;
-/** The format of a Git release's manifest; the release layout is unchanged. */
-export const RELEASE_FORMAT = 1;
+export const GROUP_FORMAT = 3;
+/** The format of a Git release's manifest, which was 1 in version 0.1.0. */
+export const RELEASE_FORMAT = 2;
 export const MARKER_PREFIX = "Zotero Dure snapshot format: ";
 const HASH_PREFIX = "Zotero Dure snapshot sha256: ";
 export const BUNDLE_NAME = "snapshot.json";

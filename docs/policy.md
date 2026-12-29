@@ -106,6 +106,7 @@ The rest of the name is the key relative to that branch.
 
 Other selections use IDs or file names.
 
-- **Add-ons** &mdash; Apply the same include or exclude choice by ID and require an exact-version HTTPS download.
+- **Add-ons** &mdash; Apply the same include or exclude choice by ID.
+  Zotero's automatic update setting for the add-on decides [what the snapshot carries](architecture.md#add-on-installation).
 - **Styles and translators** &mdash; Publish only listed IDs.
 - **Better BibTeX data** &mdash; Publish only listed regular files whose content passes the [payload checks](snapshot.md#payload-files).

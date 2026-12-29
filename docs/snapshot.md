@@ -12,16 +12,12 @@ If a change makes a snapshot unreadable by existing plugins, change the affected
 
 | Layout | Format | Where to record it |
 | --- | --- | --- |
-| Group library | `2` | Marker in Extra and `format` in the bundle |
-| Git release | `1` | `format` in `manifest.json` |
+| Group library | `3` | Marker in Extra and `format` in the bundle |
+| Git release | `2` | `format` in `manifest.json` |
 
 A change to the common payload requires both numbers to change.
-Until the plugin's first release, the payload may gain files without a new number.
-Earlier development builds check every file name and reject snapshots containing the additions.
-
-Group format 1 used separate attachments for each file.
-It was never released and is no longer read.
-Changing the number lets builds expecting format 1 reject the bundle instead of waiting for a manifest.
+Version 0.1.0 reads group format 2 and Git release format 1, whose add-on records always carry an exact version.
+After updating the plugin, move a group format 2 item to the trash before publishing, as [recovery](../guide/groups.md#what-administrators-can-check) describes.
 
 ## Payload files
 
@@ -32,7 +28,7 @@ Both JSON files are required.
 | File | Contents | Restoration |
 | --- | --- | --- |
 | `preferences.json` | Object mapping full preference names to strings, booleans or signed 32-bit integers | Check every value's type before dropping [protected preferences](architecture.md#preference-protections) |
-| `addons.json` | Array of `{ id, version, spec }` records with unique IDs and credential-free HTTPS URLs in `spec` | [Install the exact versions](architecture.md#add-on-installation) |
+| `addons.json` | Array of [add-on records](#add-on-records) with unique IDs | [Install missing add-ons and exact versions](architecture.md#add-on-installation) |
 | `.csl` | CSL style | Install each style |
 | `.js` | Translator beginning with a JSON metadata block containing `translatorID` | Install each translator, keeping the existing file name when replacing the same ID |
 | `.csv` | Better BibTeX data | Write under its own name in the member's `better-bibtex` folder |
@@ -42,6 +38,18 @@ A listed CSV file that breaks any of these rules invalidates the entire snapshot
 - **Characters** &mdash; Use at most 100 characters drawn from ASCII letters, digits, dots, hyphens and underscores.
 - **Name** &mdash; Start with a letter or digit and end in lowercase `.csv`.
 - **Size** &mdash; Limit content to 1 MiB because Better BibTeX reads a whole table when generating a key.
+
+## Add-on records
+
+Each record in `addons.json` has an `id` and an `autoUpdate` value, which decides its other fields.
+URLs must use HTTPS without credentials.
+
+| `autoUpdate` | Other fields | Meaning |
+| --- | --- | --- |
+| `default` or `on` | `updateURL` | Members keep any installed version, or install the newest compatible one in this update manifest |
+| `off` | `version` and `spec` | Members install exactly this version from the download at `spec` |
+
+Members set Zotero's automatic update setting for the add-on to the same value.
 
 ## Group snapshot item
 
@@ -53,7 +61,7 @@ With more, members restore nothing and the plugin refuses to publish.
 | --- | --- |
 | Item type | Document |
 | Title | `Zotero Dure snapshot` |
-| Marker line in Extra | `Zotero Dure snapshot format: 2` |
+| Marker line in Extra | `Zotero Dure snapshot format: 3` |
 | Digest line in Extra | `Zotero Dure snapshot sha256: ` followed by the bundle's lowercase hexadecimal SHA-256 |
 | Attachment | One stored file named `snapshot.json`, ignoring trashed attachments |
 
@@ -68,7 +76,7 @@ Changing them would make existing snapshots unreadable.
 
 ```json
 {
-  "format": 2,
+  "format": 3,
   "createdAt": "2026-12-22T01:00:00.000Z",
   "files": [
     {
@@ -89,7 +97,7 @@ The bundle must contain these fields.
 
 | Field | Value |
 | --- | --- |
-| `format` | The number `2` only |
+| `format` | The number `3` only |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256, content }` entry per [payload file](#payload-files), including `preferences.json` and `addons.json` |
 
@@ -119,7 +127,7 @@ Each Git release includes `manifest.json` alongside the payload files.
 
 | Field | Value |
 | --- | --- |
-| `format` | The number `1` only |
+| `format` | The number `2` only |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256 }` entry per other file, including `preferences.json` and `addons.json` |
 

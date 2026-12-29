@@ -573,7 +573,7 @@ describe("plugin lifecycle and snapshots", function () {
     assert.equal(item.itemType, "document");
     assert.equal(item.getField("title"), SNAPSHOT_TITLE);
     const before = await bundleOf(item);
-    assert.equal(before.bundle.format, 2);
+    assert.equal(before.bundle.format, 3);
     assert.deepEqual(
       before.bundle.files.map((file) => file.name),
       ["addons.json", "preferences.json"],
@@ -935,7 +935,7 @@ describe("plugin lifecycle and snapshots", function () {
     // The title alone counts, and so does the marker alone.
     for (const [title, extra] of [
       [SNAPSHOT_TITLE, ""],
-      ["Unrelated title", "Zotero Dure snapshot format: 2"],
+      ["Unrelated title", "Zotero Dure snapshot format: 3"],
     ]) {
       const other = await add(title, extra);
       try {
@@ -1015,12 +1015,12 @@ describe("plugin lifecycle and snapshots", function () {
     const extra = String(snapshot.getField("extra"));
     snapshot.setField(
       "extra",
-      extra.replace("snapshot format: 2", "snapshot format: 1"),
+      extra.replace("snapshot format: 3", "snapshot format: 2"),
     );
     await snapshot.saveTx();
     assert.equal(
       parseExtra(String(snapshot.getField("extra"))).format,
-      1,
+      2,
     );
     Zotero.Prefs.set(pref, true, true);
     plugin().data.lastApplied = undefined;
@@ -1031,7 +1031,7 @@ describe("plugin lifecycle and snapshots", function () {
       message = String(error);
     }
     try {
-      assert.include(message, "Unsupported snapshot format: 1");
+      assert.include(message, "Unsupported snapshot format: 2");
       assert.isTrue(Zotero.Prefs.get(pref, true));
     } finally {
       snapshot.setField("extra", extra);

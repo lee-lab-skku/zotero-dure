@@ -61,8 +61,15 @@ export function previewPreferences(
 }
 
 export interface AddonPreview {
-  published: (ResolvedAddon & { spec: string; decision: AddonDecision })[];
-  /** Selected add-ons that cannot be published, with the problem found. */
+  published: (ResolvedAddon & {
+    record: AddonRecord;
+    decision: AddonDecision;
+  })[];
+  /**
+   * Selected add-ons that cannot be published, with the problem found. One
+   * whose automatic updates are off blocks publishing, because its version
+   * matters; the others are left out.
+   */
   unavailable: (ResolvedAddon & { problem: string; decision: AddonDecision })[];
   /** Installed add-ons that the policy does not select. */
   unselected: (InstalledAddon & { decision: AddonDecision })[];
@@ -91,12 +98,12 @@ export function previewAddons(
     const decision = decideAddon(policy, addon.id);
     if (decision.kind === "not-listed" || decision.kind === "excluded")
       preview.unselected.push({ ...addon, decision });
-    else if (addon.spec)
-      preview.published.push({ ...addon, spec: addon.spec, decision });
+    else if (addon.record)
+      preview.published.push({ ...addon, record: addon.record, decision });
     else
       preview.unavailable.push({
         ...addon,
-        problem: addon.problem || "No exact-version HTTPS download",
+        problem: addon.problem || "No download was found",
         decision,
       });
   }
@@ -169,6 +176,14 @@ export function previewBetterBibtexFiles(
   preview.published.sort(byName);
   preview.unavailable.sort(byName);
   return preview;
+}
+
+function sameAddon(a: AddonRecord, b: AddonRecord) {
+  if (a.autoUpdate === "off")
+    return (
+      b.autoUpdate === "off" && a.version === b.version && a.spec === b.spec
+    );
+  return a.autoUpdate === b.autoUpdate && a.updateURL === b.updateURL;
 }
 
 /** What a snapshot carries, in the form both sides of a comparison share. */
@@ -275,9 +290,7 @@ export function diffPublications(
       changed: next.addons
         .filter((item) => {
           const old = oldAddons.get(item.id);
-          return (
-            old && (old.version !== item.version || old.spec !== item.spec)
-          );
+          return old && !sameAddon(old, item);
         })
         .sort(byID)
         .map((item) => ({

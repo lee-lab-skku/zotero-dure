@@ -420,9 +420,19 @@ test("preview of add-ons, styles, and translators", () => {
       id: "better-bibtex@iris-advies.com",
       name: "Better BibTeX",
       version: "7",
-      spec: "https://example.org/bbt.xpi",
+      autoUpdate: "default",
+      record: {
+        id: "better-bibtex@iris-advies.com",
+        autoUpdate: "default",
+        updateURL: "https://example.org/bbt.json",
+      },
     },
-    { id: "other@example.org", name: "Other", version: "1" },
+    {
+      id: "other@example.org",
+      name: "Other",
+      version: "1",
+      autoUpdate: "default",
+    },
   ]);
   assert.deepEqual(
     addons.published.map((entry) => entry.id),
@@ -439,6 +449,7 @@ test("preview of add-ons, styles, and translators", () => {
       id: "better-bibtex@iris-advies.com",
       name: "Better BibTeX",
       version: "7",
+      autoUpdate: "off",
       problem: "No HTTPS update manifest",
     },
   ]);
@@ -502,6 +513,17 @@ test("preview of data files carries only readable UTF-8 text within the limit", 
 
 test("comparison reports added, removed, and changed entries", () => {
   const bytes = (text: string) => new TextEncoder().encode(text);
+  const pinned = (id: string, version: string) => ({
+    id,
+    autoUpdate: "off" as const,
+    version,
+    spec: `https://example.org/${id}-${version}.xpi`,
+  });
+  const following = (id: string, autoUpdate: "default" | "on") => ({
+    id,
+    autoUpdate,
+    updateURL: `https://example.org/${id}.json`,
+  });
   const before: PublicationContent = {
     preferences: {
       "extensions.a": 1,
@@ -509,8 +531,11 @@ test("comparison reports added, removed, and changed entries", () => {
       "extensions.c": "x",
     },
     addons: [
-      { id: "kept", version: "1", spec: "https://example.org/kept-1.xpi" },
-      { id: "gone", version: "1", spec: "https://example.org/gone.xpi" },
+      pinned("kept", "1"),
+      pinned("gone", "1"),
+      following("same", "default"),
+      following("switched", "default"),
+      pinned("released", "1"),
     ],
     styles: [
       { id: "s1", data: bytes("one") },
@@ -529,8 +554,11 @@ test("comparison reports added, removed, and changed entries", () => {
       "extensions.d": false,
     },
     addons: [
-      { id: "kept", version: "2", spec: "https://example.org/kept-2.xpi" },
-      { id: "new", version: "1", spec: "https://example.org/new.xpi" },
+      pinned("kept", "2"),
+      pinned("new", "1"),
+      following("same", "default"),
+      following("switched", "on"),
+      following("released", "default"),
     ],
     styles: [
       { id: "s1", data: bytes("one!") },
@@ -557,12 +585,8 @@ test("comparison reports added, removed, and changed entries", () => {
     ["gone"],
   );
   assert.deepEqual(
-    diff.addons.changed.map((entry) => [
-      entry.id,
-      entry.before.version,
-      entry.after.version,
-    ]),
-    [["kept", "1", "2"]],
+    diff.addons.changed.map((entry) => entry.id),
+    ["kept", "released", "switched"],
   );
   assert.deepEqual(diff.styles, {
     added: ["s3"],

@@ -9,12 +9,13 @@ import {
   protectionFor,
   safeFilename,
 } from "../../src/modules/policy";
-import { isPayloadName, parseManifest } from "../../src/modules/format";
+import { isPayloadName, parseManifest, RELEASE_FORMAT } from "../../src/modules/format";
 import {
   betterBibtexFileProblem,
   isBetterBibtexFileName,
 } from "../../src/modules/betterBibtex";
 import {
+  applyAddon,
   findVersionURL,
   parseAddons,
   resolveAddons,
@@ -142,7 +143,7 @@ test("filenames remain safe on Windows and Linux", () => {
 
 test("manifest rejects missing JSON files, unsupported formats, collisions and traversal", () => {
   const base = {
-    format: 1,
+    format: RELEASE_FORMAT,
     createdAt: "2026-09-05T00:00:00Z",
     files: [
       { name: "preferences.json", sha256: "a".repeat(64) },
@@ -150,7 +151,7 @@ test("manifest rejects missing JSON files, unsupported formats, collisions and t
     ],
   };
   assert.deepEqual(parseManifest(base), base);
-  assert.throws(() => parseManifest({ ...base, format: 2 }));
+  assert.throws(() => parseManifest({ ...base, format: 1 }));
   assert.throws(() => parseManifest({ ...base, files: base.files.slice(1) }));
   for (const name of [
     "../bad.js",
@@ -251,20 +252,35 @@ test("add-on manifests select the installed version rather than the first update
 });
 
 test("validates add-on records and rejects duplicate IDs", () => {
-  const record = {
+  const pinned = {
     id: "zotero-dure@lee-lab-skku.github.io",
+    autoUpdate: "off",
     version: "2.0.5",
     spec: "https://example.org/zotero-dure.xpi",
   };
+  const following = {
+    id: "other@example.org",
+    autoUpdate: "default",
+    updateURL: "https://example.org/update.json",
+  };
   // Members apply every valid record; no policy filters them.
   assert.deepEqual(
-    parseAddons([record, { ...record, id: "other@example.org" }]),
-    [record, { ...record, id: "other@example.org" }],
+    parseAddons([pinned, following, { ...following, id: "c", autoUpdate: "on" }]),
+    [pinned, following, { ...following, id: "c", autoUpdate: "on" }],
   );
-  assert.throws(() => parseAddons([record, record]));
-  assert.throws(() =>
-    parseAddons([{ ...record, spec: "http://example.org/a" }]),
-  );
+  assert.throws(() => parseAddons([pinned, pinned]));
+  assert.throws(() => parseAddons([pinned, { ...following, id: pinned.id }]));
+  for (const invalid of [
+    { ...pinned, spec: "http://example.org/a" },
+    { ...pinned, version: "" },
+    { ...pinned, autoUpdate: "never" },
+    // Format 1 and 2 records of version 0.1.0 had no update setting.
+    { id: pinned.id, version: pinned.version, spec: pinned.spec },
+    { ...pinned, autoUpdate: "default" },
+    { ...following, autoUpdate: "off" },
+    { ...following, updateURL: "http://example.org/update.json" },
+  ])
+    assert.throws(() => parseAddons([invalid]), JSON.stringify(invalid));
 });
 
 test("add-on installation skips matching versions and verifies downloaded identity", async () => {
@@ -320,85 +336,193 @@ test("add-on installation skips matching versions and verifies downloaded identi
   );
 });
 
-test("capture resolves downloads only for selected add-ons and reports unavailable versions", async () => {
-  const installed = [
-    {
-      id: "zotero-dure@lee-lab-skku.github.io",
-      type: "extension",
-      name: "Zotero Dure",
-      version: "2",
-      updateURL: "https://example.org/update.json",
-    },
-    { id: "system", type: "extension", isSystem: true },
-    { id: "builtin", type: "extension", isBuiltin: true },
-    { id: "missing", type: "extension", name: "Missing URL", version: "1" },
-    {
-      id: "unpublished",
-      type: "extension",
-      name: "Unpublished version",
-      version: "9",
-      updateURL: "https://example.org/update.json",
-    },
-    {
-      id: "unselected",
-      type: "extension",
-      name: "Unselected",
-      version: "1",
-      updateURL: "https://example.org/update.json",
-    },
-  ];
-  (globalThis as any).ChromeUtils = {
-    importESModule: () => {
-      throw new Error("Zotero 7");
-    },
-    import: () => ({ AddonManager: { getAllAddons: async () => installed } }),
-  };
-  let requests = 0;
-  (globalThis as any).Zotero = {
-    HTTP: {
-      request: async () => {
-        requests++;
+test("restoring an add-on keeps or installs a version by its update setting", async () => {
+  const id = "a@example.org";
+  const setup = (version?: string) => {
+    const installed: string[] = [];
+    let addon = version
+      ? { version, applyBackgroundUpdates: 1 }
+      : (null as { version: string; applyBackgroundUpdates: number } | null);
+    const manager = {
+      getAddonByID: async () => addon,
+      getInstallForURL: async (spec: string) => {
+        const next = spec.match(/(\d+)\.xpi$/)![1];
+        let listener: any;
         return {
-          response: {
-            addons: {
-              "zotero-dure@lee-lab-skku.github.io": {
-                updates: [
-                  {
-                    version: "2",
-                    update_link: "https://example.org/zotero-dure.xpi",
-                  },
-                ],
-              },
-            },
+          addon: { id, version: next },
+          addListener: (value: any) => {
+            listener = value;
+          },
+          removeListener: () => {},
+          cancel: () => {},
+          install: async () => {
+            // The setting is in place before another version is installed.
+            installed.push(next + ":" + (addon?.applyBackgroundUpdates ?? "-"));
+            addon = {
+              version: next,
+              applyBackgroundUpdates: addon?.applyBackgroundUpdates ?? 1,
+            };
+            listener.onInstallEnded();
           },
         };
       },
-    },
+    };
+    let lookups = 0;
+    const apply = (record: any) =>
+      applyAddon(record, () => true, manager as any, async () => {
+        lookups++;
+        return { id, version: "5", spec: "https://example.org/5.xpi" };
+      });
+    return {
+      apply,
+      installed,
+      state: () => [addon?.version, addon?.applyBackgroundUpdates],
+      lookups: () => lookups,
+    };
   };
+  const off = {
+    id,
+    autoUpdate: "off",
+    version: "3",
+    spec: "https://example.org/3.xpi",
+  };
+  const follow = {
+    id,
+    autoUpdate: "default",
+    updateURL: "https://example.org/update.json",
+  };
+
+  // Off: exactly the published version, over an older or a newer one.
+  for (const version of [undefined, "2", "4"]) {
+    const member = setup(version);
+    await member.apply(off);
+    assert.deepEqual(member.state(), ["3", 0]);
+    assert.deepEqual(member.installed, [version ? "3:0" : "3:-"]);
+  }
+  const same = setup("3");
+  await same.apply(off);
+  assert.deepEqual([same.state(), same.installed], [["3", 0], []]);
+
+  // Default and On: any installed version stays, without a manifest lookup.
+  for (const [autoUpdate, value] of [
+    ["default", 1],
+    ["on", 2],
+  ] as const) {
+    for (const version of ["2", "9"]) {
+      const member = setup(version);
+      await member.apply({ ...follow, autoUpdate });
+      assert.deepEqual(member.state(), [version, value]);
+      assert.deepEqual([member.installed, member.lookups()], [[], 0]);
+    }
+    const missing = setup();
+    await missing.apply({ ...follow, autoUpdate });
+    assert.deepEqual(missing.state(), ["5", value]);
+  }
+
+  // A member that an earlier snapshot pinned follows updates again.
+  const released = setup("3");
+  await released.apply(off);
+  await released.apply(follow);
+  assert.deepEqual(released.state(), ["3", 1]);
+});
+
+test("capture makes records by update setting and looks up only selected add-ons", async () => {
+  const updateURL = "https://example.org/update.json";
+  const extension = (id: string, applyBackgroundUpdates: number, rest = {}) => ({
+    id,
+    type: "extension",
+    name: id,
+    version: "3",
+    updateURL,
+    applyBackgroundUpdates,
+    ...rest,
+  });
+  const installed = [
+    { id: "system", type: "extension", isSystem: true },
+    { id: "builtin", type: "extension", isBuiltin: true },
+    extension("default", 1),
+    extension("on", 2),
+    extension("listed", 0),
+    extension("earlier", 0),
+    extension("tampered", 0),
+    extension("other-version", 0),
+    extension("no-url", 1, { updateURL: null }),
+    extension("development", 1, {
+      updateURL: "https://example.invalid/update.json",
+    }),
+    extension("unselected", 1),
+  ];
+  (globalThis as any).ChromeUtils = {
+    importESModule: () => ({
+      AddonManager: { getAllAddons: async () => installed },
+    }),
+  };
+  const looked: string[] = [];
+  const lookups = {
+    findNewestDownload: async (id: string) => {
+      looked.push(id);
+      return { id, version: "4", spec: "https://example.org/4.xpi" };
+    },
+    findExactDownload: async ({ id }: { id: string }) => {
+      looked.push(id);
+      return id === "listed" ? "https://example.org/listed-3.xpi" : undefined;
+    },
+    servesInstalledPackage: async (spec: string) => !spec.includes("tampered"),
+  };
+  const earlier = (id: string, version = "3") => ({
+    id,
+    autoUpdate: "off" as const,
+    version,
+    spec: `https://example.org/${id}-${version}.xpi`,
+  });
   const policy: Policy = {
     ...emptyPolicy(),
     addons: { mode: "exclude", ids: [{ id: "unselected" }] },
   };
-  const resolved = await resolveAddons(policy);
-  assert.deepEqual(
-    resolved.map((entry) => entry.id),
-    [
-      "zotero-dure@lee-lab-skku.github.io",
-      "missing",
-      "unpublished",
-      "unselected",
-    ],
+  const resolved = await resolveAddons(
+    policy,
+    [earlier("earlier"), earlier("tampered"), earlier("other-version", "2")],
+    lookups,
   );
-  assert.equal(resolved[0].spec, "https://example.org/zotero-dure.xpi");
-  assert.match(resolved[1].problem!, /No HTTPS update manifest/);
-  assert.match(resolved[2].problem!, /no published download/);
-  assert.equal(resolved[3].spec, undefined);
-  assert.equal(resolved[3].problem, undefined);
-  assert.equal(requests, 2);
+  const records = Object.fromEntries(
+    resolved.map((entry) => [entry.id, entry.record]),
+  );
+  // A newer version in the manifest does not drop a following add-on.
+  assert.deepEqual(records.default, {
+    id: "default",
+    autoUpdate: "default",
+    updateURL,
+  });
+  assert.deepEqual(records.on, { id: "on", autoUpdate: "on", updateURL });
+  assert.equal(resolved.find((entry) => entry.id === "on")!.newest, "4");
+  assert.deepEqual(records.listed, {
+    ...earlier("listed"),
+    spec: "https://example.org/listed-3.xpi",
+  });
+  assert.deepEqual(records.earlier, earlier("earlier"));
+  const problems = Object.fromEntries(
+    resolved.map((entry) => [entry.id, entry.problem]),
+  );
+  for (const id of ["tampered", "other-version"]) {
+    assert.equal(records[id], undefined);
+    assert.match(problems[id]!, /No download was found .* version 3/);
+  }
+  for (const id of ["no-url", "development"])
+    assert.match(problems[id]!, /No HTTPS update manifest/);
+  assert.equal(records.unselected, undefined);
+  assert.equal(problems.unselected, undefined);
+  assert.deepEqual(looked, [
+    "default",
+    "on",
+    "listed",
+    "earlier",
+    "tampered",
+    "other-version",
+  ]);
   // An empty policy selects no add-on, so nothing is looked up.
-  requests = 0;
-  await resolveAddons(emptyPolicy());
-  assert.equal(requests, 0);
+  looked.length = 0;
+  await resolveAddons(emptyPolicy(), [], lookups);
+  assert.deepEqual(looked, []);
 });
 
 test("installation failures and cancellation reject instead of silently succeeding", async () => {

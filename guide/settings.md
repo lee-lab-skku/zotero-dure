@@ -63,10 +63,18 @@ Choose from the add-ons, styles and translators installed in your profile and se
 | CSL citation styles | Publish only listed style IDs |
 | Translators | Publish only listed translator IDs |
 
-For each selected add-on, the HTTPS update manifest must list a download for the installed version.
-If no such download exists, the plugin omits the add-on and reports it in the preview and publication result.
-Otherwise members receive the exact version the administrator has installed.
-Zotero Dure checks the downloaded add-on's ID and version before installation.
+For each selected add-on, **Automatic Updates** in the administrator's plugin manager decides which version members get.
+Members receive that setting too.
+
+| Automatic Updates | Members |
+| --- | --- |
+| **Default** or **On** | Keep the version they have, or install the newest one, and leave updates to Zotero |
+| **Off** | Get exactly the administrator's version, even if theirs is newer |
+
+With **Default** or **On**, members may get a newer version than you tested, so use **Off** when the version matters.
+Publishing stops if the preview finds no download for an **Off** version.
+Update the add-on, change its setting or remove it from the policy, then preview again.
+An add-on without an HTTPS update manifest that offers a compatible version is left out, and the preview reports it.
 
 ### Better BibTeX data files
 

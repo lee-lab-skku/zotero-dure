@@ -154,9 +154,12 @@ export async function runAction(action: Action) {
     });
     try {
       if (action === "preview") {
+        const next = await preparePublication();
         setPublication({
-          prepared: await preparePublication(),
-          message: getString("preview-ready"),
+          prepared: next,
+          message: next.blocked.length
+            ? getString("preview-blocked") + "\n" + next.blocked.join("\n")
+            : getString("preview-ready"),
         });
       } else if (action === "retry-push") {
         const tag = await retryPendingPush();

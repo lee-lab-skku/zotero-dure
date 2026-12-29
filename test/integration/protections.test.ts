@@ -6,7 +6,7 @@ import {
   publishSnapshot,
   restoreSnapshot,
 } from "../../src/modules/snapshot";
-import { BUNDLE_NAME, snapshotExtra } from "../../src/modules/format";
+import { BUNDLE_NAME, GROUP_FORMAT, snapshotExtra } from "../../src/modules/format";
 import type Addon from "../../src/addon";
 
 describe("fixed preference protections", function () {
@@ -128,7 +128,7 @@ describe("fixed preference protections", function () {
         });
       }
       await IOUtils.writeJSON(bundlePath, {
-        format: 2,
+        format: GROUP_FORMAT,
         createdAt: new Date().toISOString(),
         files,
       });
