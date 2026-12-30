@@ -17,6 +17,8 @@ waiting-mismatch = The snapshot file does not match the snapshot item yet, so no
 multiple-snapshots-member = The group holds { $count } Zotero Dure snapshot items, so nothing was restored. Ask an administrator to keep one and move the others to the trash.
 multiple-snapshots-admin = The group holds { $count } Zotero Dure snapshot items outside the trash, so publishing to the group is blocked. Keep the one that an administrator published, as its Added By and Modified By columns show, move the others to the trash, sync, and preview again.
 invalid-snapshot-member = The group's snapshot item cannot be read, so nothing was restored: { $error }
+newer-snapshot-member = The group's snapshot needs a newer version of Zotero Dure, so nothing was restored. Update Zotero Dure in Zotero's plugin list, or wait for Zotero to update it.
+newer-snapshot-admin = A newer version of Zotero Dure published the group's snapshot, so this version cannot replace it. Update Zotero Dure in this profile, then preview again.
 invalid-snapshot-admin = The group's snapshot item cannot be updated: { $error }. Move it to the trash, sync, and preview again; publishing then creates a new snapshot item.
 status-publisher = This profile publishes: it has a publication policy, so snapshots are not restored here. Change what a snapshot carries in the policy below, then preview and publish it.
 status-unconfigured = Choose your lab's group in these settings.
@@ -159,6 +161,7 @@ comparison-release = Newest release: { $tag }
 comparison-release-pending = Newest release: { $tag }, committed here but not pushed yet
 comparison-first = This destination has no snapshot yet, so everything is new.
 comparison-unreadable = The current snapshot could not be read, so everything counts as new, and preferences that it carries are left out if they are at their defaults here: { $error }
+comparison-upgrades-format = The current snapshot has the previous format, and publishing replaces it with the current one. Members restore nothing while their Zotero Dure is too old to read it, until Zotero updates the plugin.
 comparison-unchanged = Nothing changes.
 change-added = Added { $name } = { $value }
 change-removed = Removed { $name } (was { $value })

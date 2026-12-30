@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   GROUP_FORMAT,
+  NewerFormat,
+  PREVIOUS_GROUP_FORMAT,
   decodeBundle,
   encodeBundle,
   parseExtra,
@@ -135,7 +137,11 @@ test("a bundle with another format, a bad digest, or invalid names is rejected",
   const valid = [entry("preferences.json", "{}"), entry("addons.json", "[]")];
   assert.equal(decodeBundle(bundleOf(valid), sha256).files.length, 2);
   const cases: [Uint8Array, RegExp][] = [
-    [bundleOf(valid, { format: 3 }), /Unsupported or invalid snapshot bundle/],
+    [
+      bundleOf(valid, { format: PREVIOUS_GROUP_FORMAT - 1 }),
+      /Unsupported or invalid snapshot bundle/,
+    ],
+    [bundleOf(valid, { format: "4" }), /Unsupported or invalid/],
     [bundleOf(valid, { createdAt: "never" }), /Unsupported or invalid/],
     [bytes("{"), /Invalid snapshot bundle/],
     [new Uint8Array([0xff]), /not UTF-8 text/],
@@ -167,4 +173,36 @@ test("a bundle with another format, a bad digest, or invalid names is rejected",
   ];
   for (const [data, error] of cases)
     assert.throws(() => decodeBundle(data, sha256), error);
+});
+
+test("a bundle of the previous format is read, and a later one asks for an update", () => {
+  const entry = (name: string, content: string) => ({
+    name,
+    sha256: sha256(bytes(content)),
+    content,
+  });
+  const valid = [entry("preferences.json", "{}"), entry("addons.json", "[]")];
+  const actions = entry("actions.json", "[]");
+  const previous = decodeBundle(
+    bundleOf(valid, { format: PREVIOUS_GROUP_FORMAT }),
+    sha256,
+  );
+  assert.equal(previous.format, PREVIOUS_GROUP_FORMAT);
+  assert.equal(previous.files.length, 2);
+  assert.equal(decodeBundle(bundleOf(valid), sha256).format, GROUP_FORMAT);
+  // Actions came with the current format, so the previous one has no such file.
+  assert.equal(decodeBundle(bundleOf([...valid, actions]), sha256).files.length, 3);
+  assert.throws(
+    () =>
+      decodeBundle(
+        bundleOf([...valid, actions], { format: PREVIOUS_GROUP_FORMAT }),
+        sha256,
+      ),
+    /Invalid or duplicate snapshot filename/,
+  );
+  assert.throws(
+    () => decodeBundle(bundleOf(valid, { format: GROUP_FORMAT + 1 }), sha256),
+    (error: unknown) =>
+      error instanceof NewerFormat && error.format === GROUP_FORMAT + 1,
+  );
 });

@@ -39,6 +39,8 @@ import {
   BUNDLE_NAME,
   GROUP_FORMAT,
   MANIFEST_NAME,
+  NewerFormat,
+  PREVIOUS_GROUP_FORMAT,
   MultipleSnapshots,
   PendingSnapshot,
   RELEASE_FORMAT,
@@ -189,6 +191,8 @@ export async function findSnapshots(libraryID: number) {
 /** The group's snapshot item, its attachment once present, and its digest. */
 interface GroupSnapshot {
   item: Zotero.Item;
+  /** The current format or the previous one, from the item's Extra field. */
+  format: number;
   attachment?: Zotero.Item;
   /** The bundle's SHA-256 from the item's Extra field. */
   sha256?: string;
@@ -215,10 +219,14 @@ async function locateGroupSnapshot(
     throw new InvalidSnapshotItem(
       `Item ${item.key} is not a snapshot: it needs to be a Document titled "${SNAPSHOT_TITLE}" with a format line in Extra`,
     );
-  if (extra.format !== GROUP_FORMAT)
+  // A later format is another version's snapshot, not a broken item.
+  if (extra.format !== undefined && extra.format > GROUP_FORMAT)
+    throw new NewerFormat(extra.format);
+  if (extra.format !== GROUP_FORMAT && extra.format !== PREVIOUS_GROUP_FORMAT)
     throw new InvalidSnapshotItem(
       "Unsupported snapshot format: " + (extra.format ?? "invalid marker"),
     );
+  const format = extra.format;
   // Trashed attachments are left out, as Zotero's item list leaves them out.
   const attachments = await loadItems(item.getAttachments());
   if (attachments.length > 1)
@@ -235,7 +243,7 @@ async function locateGroupSnapshot(
     throw new InvalidSnapshotItem(
       `The snapshot item's attachment is not a stored file named ${BUNDLE_NAME}`,
     );
-  return { item, attachment, sha256: extra.sha256 };
+  return { item, format, attachment, sha256: extra.sha256 };
 }
 
 /**
@@ -314,7 +322,12 @@ async function bundleData(attachment: Zotero.Item, expected: string) {
 }
 
 /** Reads and validates the group's snapshot as a whole. */
-async function readGroupSnapshot({ item, attachment, sha256 }: GroupSnapshot) {
+async function readGroupSnapshot({
+  item,
+  format,
+  attachment,
+  sha256,
+}: GroupSnapshot) {
   if (!sha256)
     throw new InvalidSnapshotItem(
       "The snapshot item's Extra field has no valid sha256 line",
@@ -327,6 +340,10 @@ async function readGroupSnapshot({ item, attachment, sha256 }: GroupSnapshot) {
     );
   ensureAlive();
   const bundle = decodeBundle(await bundleData(attachment, sha256), sha256Hex);
+  if (bundle.format !== format)
+    throw new InvalidSnapshotItem(
+      "The snapshot file's format differs from the one in the item's Extra field",
+    );
   return validatePayload(bundle.files, item.libraryID + ":" + item.key);
 }
 
@@ -381,6 +398,11 @@ export interface DestinationComparison {
   previousPending?: boolean;
   /** Why the current snapshot could not be read for the comparison. */
   previousError?: string;
+  /**
+   * The current snapshot has the previous format. Publishing replaces it
+   * with the current one, which earlier versions of the plugin cannot read.
+   */
+  upgradesFormat?: boolean;
   diff: PublicationDiff;
 }
 
@@ -420,6 +442,7 @@ async function capture(policy: Policy, current: PublicationContent[]) {
       policy,
       current.flatMap((content) => content.addons),
     ),
+    config.addonID,
   );
 
   await Zotero.Styles.init();
@@ -643,7 +666,10 @@ async function readRelease(release: GitRelease, url: string) {
         throw new Error("Snapshot checksum mismatch: " + entry.name);
       files.push({ ...entry, data });
     }
-    return validatePayload(files, "git:" + url + "#" + release.tag);
+    return {
+      ...validatePayload(files, "git:" + url + "#" + release.tag),
+      format: manifest.format,
+    };
   } finally {
     await IOUtils.remove(extracted.directory, { recursive: true });
   }
@@ -674,6 +700,7 @@ async function readCurrent(
         destination,
         previous: snapshot && groupKey(snapshot),
         previousError,
+        upgradesFormat: snapshot?.format === PREVIOUS_GROUP_FORMAT,
       },
       content,
     };
@@ -681,7 +708,13 @@ async function readCurrent(
   const settings = repositorySettings();
   await fetchRepository(settings);
   const release = newestRelease(await releases(settings));
-  if (release) await read(() => readRelease(release, settings.url.url));
+  let upgradesFormat = false;
+  if (release)
+    await read(async () => {
+      const current = await readRelease(release, settings.url.url);
+      upgradesFormat = current.format !== RELEASE_FORMAT;
+      return current;
+    });
   return {
     comparison: {
       destination,
@@ -689,6 +722,7 @@ async function readCurrent(
       previousTag: release?.tag,
       previousPending: release?.pending,
       previousError,
+      upgradesFormat,
     },
     content,
   };

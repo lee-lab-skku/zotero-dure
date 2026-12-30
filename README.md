@@ -21,7 +21,7 @@ Administrators and members must each install Zotero Dure once on every computer 
 1. Open the gear menu, choose **Install Plugin From File&hellip;** and select the XPI.
 
 Zotero checks the latest release for updates.
-Snapshots can also include Zotero Dure when the administrator uses a released version.
+Snapshots can also include Zotero Dure when the administrator uses a released version and leaves its automatic updates on.
 To build from source, follow the [development setup](CONTRIBUTING.md#development-setup) and run `pnpm build`.
 The installer is `.scaffold/build/zotero-dure.xpi`.
 

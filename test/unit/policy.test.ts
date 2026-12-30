@@ -9,7 +9,13 @@ import {
   protectionFor,
   safeFilename,
 } from "../../src/modules/policy";
-import { isPayloadName, parseManifest, RELEASE_FORMAT } from "../../src/modules/format";
+import {
+  isPayloadName,
+  NewerFormat,
+  parseManifest,
+  PREVIOUS_RELEASE_FORMAT,
+  RELEASE_FORMAT,
+} from "../../src/modules/format";
 import {
   betterBibtexFileProblem,
   isBetterBibtexFileName,
@@ -151,7 +157,24 @@ test("manifest rejects missing JSON files, unsupported formats, collisions and t
     ],
   };
   assert.deepEqual(parseManifest(base), base);
-  assert.throws(() => parseManifest({ ...base, format: 2 }));
+  // The previous format is read as well, without the file it never had.
+  const previous = { ...base, format: PREVIOUS_RELEASE_FORMAT };
+  assert.deepEqual(parseManifest(previous), previous);
+  const actions = { name: "actions.json", sha256: "d".repeat(64) };
+  assert.equal(
+    parseManifest({ ...base, files: [...base.files, actions] }).files.length,
+    3,
+  );
+  assert.throws(() =>
+    parseManifest({ ...previous, files: [...base.files, actions] }),
+  );
+  assert.throws(() =>
+    parseManifest({ ...base, format: PREVIOUS_RELEASE_FORMAT - 1 }),
+  );
+  assert.throws(
+    () => parseManifest({ ...base, format: RELEASE_FORMAT + 1 }),
+    NewerFormat,
+  );
   assert.throws(() => parseManifest({ ...base, files: base.files.slice(1) }));
   for (const name of [
     "../bad.js",

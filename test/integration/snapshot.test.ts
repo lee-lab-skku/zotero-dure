@@ -1230,32 +1230,77 @@ describe("plugin lifecycle and snapshots", function () {
     }
   });
 
-  it("rejects an unsupported group format", async function () {
+  it("reads the previous group format, replaces it in place, and tells other formats apart", async function () {
+    // A snapshot that carries a value, published in the current format.
+    await setRole(group, "owner");
+    Zotero.Prefs.set(pref, false, true);
+    await publish();
+    await setRole(group, "member");
     const [snapshot] = await plugin().api.findSnapshots(group.libraryID);
+    const { path, bundle } = await bundleOf(snapshot);
+    assert.equal(bundle.format, 4);
     const extra = String(snapshot.getField("extra"));
-    snapshot.setField(
-      "extra",
-      extra.replace("snapshot format: 4", "snapshot format: 3"),
-    );
-    await snapshot.saveTx();
-    assert.equal(
-      parseExtra(String(snapshot.getField("extra"))).format,
-      3,
-    );
-    Zotero.Prefs.set(pref, true, true);
-    plugin().data.lastApplied = undefined;
-    let message = "";
+    const original = await IOUtils.readUTF8(path);
+    const mark = async (format: number, digest?: string) => {
+      snapshot.setField(
+        "extra",
+        digest
+          ? `Zotero Dure snapshot format: ${format}\nZotero Dure snapshot sha256: ${digest}`
+          : extra.replace("snapshot format: 4", "snapshot format: " + format),
+      );
+      await snapshot.saveTx();
+      assert.equal(parseExtra(String(snapshot.getField("extra"))).format, format);
+    };
+    const restoreError = async () => {
+      plugin().data.lastApplied = undefined;
+      try {
+        return String(await plugin().api.restoreSnapshot());
+      } catch (error) {
+        return String(error);
+      }
+    };
     try {
-      await plugin().api.restoreSnapshot();
-    } catch (error) {
-      message = String(error);
-    }
-    try {
-      assert.include(message, "Unsupported snapshot format: 3");
+      // Neither an older format nor a later one changes anything, and the
+      // later one says that the plugin is what needs updating.
+      Zotero.Prefs.set(pref, true, true);
+      await mark(2);
+      assert.include(await restoreError(), "Unsupported snapshot format: 2");
+      await mark(5);
+      assert.include(await restoreError(), "needs a newer Zotero Dure");
       assert.isTrue(Zotero.Prefs.get(pref, true));
-    } finally {
+
+      // The marker and the bundle have to name the same format.
+      await mark(3);
+      assert.include(await restoreError(), "format differs");
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+
+      // A snapshot of the previous format still restores.
+      await writeBundle(path, { ...bundle, format: 3 });
+      await mark(3, await sha256(path));
+      assert.equal(await restoreError(), "restored");
+      assert.isFalse(Zotero.Prefs.get(pref, true));
+
+      // Publishing announces the change of format and replaces the same item.
+      await setRole(group, "owner");
+      const items = await allItemIDs(group.libraryID);
+      const prepared = await plugin().api.preparePublication();
+      assert.isTrue(prepared.destinations[0].upgradesFormat);
+      assert.isUndefined(prepared.destinations[0].previousError);
+      const result = await plugin().api.publishSnapshot(prepared);
+      assert.equal(result.itemID, snapshot.id);
+      assert.deepEqual(await allItemIDs(group.libraryID), items);
+      assert.equal((await bundleOf(snapshot)).bundle.format, 4);
+      assert.equal(parseExtra(String(snapshot.getField("extra"))).format, 4);
+      const next = await plugin().api.preparePublication();
+      assert.isFalse(next.destinations[0].upgradesFormat);
+    } catch (error) {
+      // Leave the fixture readable for the tests that follow.
+      await IOUtils.writeUTF8(path, original);
       snapshot.setField("extra", extra);
       await snapshot.saveTx();
+      throw error;
+    } finally {
+      await setRole(group, "member");
     }
   });
 

@@ -83,9 +83,15 @@ export interface AddonPreview {
   missing: IDEntry[];
 }
 
+/**
+ * `self` is this plugin's own ID. Members held at one version of it could
+ * not read a later snapshot format, nor get the version that reads it from
+ * such a snapshot, so it is published only while its updates are on.
+ */
 export function previewAddons(
   policy: Policy,
   installed: ResolvedAddon[],
+  self?: string,
 ): AddonPreview {
   const preview: AddonPreview = {
     published: [],
@@ -104,6 +110,13 @@ export function previewAddons(
     const decision = decideAddon(policy, addon.id);
     if (decision.kind === "not-listed" || decision.kind === "excluded")
       preview.unselected.push({ ...addon, decision });
+    else if (addon.id === self && addon.autoUpdate === "off")
+      preview.unavailable.push({
+        ...addon,
+        problem:
+          "Members held at this version could not read a later snapshot format or get the version that reads it",
+        decision,
+      });
     else if (addon.record)
       preview.published.push({ ...addon, record: addon.record, decision });
     else

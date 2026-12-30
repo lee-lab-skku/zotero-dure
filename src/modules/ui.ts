@@ -17,7 +17,7 @@ import {
   type PublicationResult,
   type RestorationPreview,
 } from "./snapshot";
-import { MultipleSnapshots, PendingSnapshot } from "./format";
+import { MultipleSnapshots, NewerFormat, PendingSnapshot } from "./format";
 import { GitError, GitMissing, GitSetupError, NETWORK_TIMEOUT } from "./git";
 
 export function setStatus(message: string) {
@@ -83,6 +83,10 @@ function errorMessage(error: unknown, publishing = false) {
     return getString(
       publishing ? "multiple-snapshots-admin" : "multiple-snapshots-member",
       { count: error.count },
+    );
+  if (error instanceof NewerFormat)
+    return getString(
+      publishing ? "newer-snapshot-admin" : "newer-snapshot-member",
     );
   if (error instanceof InvalidSnapshotItem)
     return getString(

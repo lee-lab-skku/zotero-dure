@@ -1037,6 +1037,8 @@ function renderComparison(
     );
   else if (!entry.previous)
     comparison.append(element("p", {}, text("comparison-first")));
+  if (entry.upgradesFormat)
+    comparison.append(element("p", {}, text("comparison-upgrades-format")));
   if (isUnchanged(diff))
     comparison.append(element("p", {}, text("comparison-unchanged")));
   else {

@@ -6,24 +6,38 @@ Builds with [Git delivery](git-delivery.md) can also store the same files in a t
 
 ## Compatibility
 
-Members and publishers may run different versions of the plugin.
-Plugins reject any format number other than the one they support for that layout, without falling back to older snapshots.
-If a change makes a snapshot unreadable by existing plugins, change the affected format number.
+Members and publishers may run different versions of the plugin, and Zotero updates each member's copy on its own schedule.
+A plugin writes only the current format and reads that format and the one before it.
+Members whose plugin updated first therefore keep restoring the earlier snapshot, and the administrator's next publication replaces it in place.
+A plugin rejects every other format number without falling back to older snapshots, and says for a later one that the plugin needs an update.
 
-| Layout | Format | Where to record it |
-| --- | --- | --- |
-| Group library | `4` | Marker in Extra and `format` in the bundle |
-| Git release | `3` | `format` in `manifest.json` |
-
-A change to the common payload requires both numbers to change.
-Earlier versions read these formats.
-
-| Version | Group library | Git release | Difference |
+| Layout | Current | Previous | Where to record it |
 | --- | --- | --- | --- |
-| 0.1.0 | `2` | `1` | Add-on records always carry an exact version |
-| 0.2.0 | `3` | `2` | No actions |
+| Group library | `4` | `3` | Marker in Extra and `format` in the bundle |
+| Git release | `3` | `2` | `format` in `manifest.json` |
 
-After updating the plugin, move an item with an earlier format to the trash before publishing, as [recovery](../guide/groups.md#what-administrators-can-check) describes.
+These rules keep a path open from one version to the next.
+
+- **When to change** &mdash; If a change makes a snapshot unreadable by existing plugins, change the affected format number.
+  A change to the common payload requires both numbers to change.
+- **One step** &mdash; A release raises a format by one at most and keeps reading the format that it replaces.
+  Dropping that earlier format is a later release's change.
+- **Earlier rules** &mdash; Read an earlier format by its own rules.
+  The previous formats had no `actions.json`, so that file makes such a snapshot invalid.
+- **Older plugins** &mdash; Members restore nothing from a later format until Zotero updates their plugin.
+  Versions up to 0.2.1 report it as an unsupported format.
+- **The plugin itself** &mdash; A snapshot never holds Zotero Dure at an [exact version](architecture.md#add-on-installation).
+  Members held there could not read a later format, nor get the version that reads it.
+
+These versions wrote the earlier formats.
+
+| Group library | Git release | Written by | Difference from the next format |
+| --- | --- | --- | --- |
+| `2` | `1` | 0.1.0 | Add-on records always carry an exact version |
+| `3` | `2` | 0.2.0 and 0.2.1 | No actions |
+
+An item older than the previous format cannot be replaced.
+Move it to the trash before publishing, as [recovery](../guide/groups.md#what-administrators-can-check) describes.
 
 ## Payload files
 
@@ -75,11 +89,12 @@ With more, members restore nothing and the plugin refuses to publish.
 | --- | --- |
 | Item type | Document |
 | Title | `Zotero Dure snapshot` |
-| Marker line in Extra | `Zotero Dure snapshot format: 4` |
+| Marker line in Extra | `Zotero Dure snapshot format: 4`, or `3` in a snapshot of the previous format |
 | Digest line in Extra | `Zotero Dure snapshot sha256: ` followed by the bundle's lowercase hexadecimal SHA-256 |
 | Attachment | One stored file named `snapshot.json`, ignoring trashed attachments |
 
 Reject another format number or an invalid or missing digest line.
+The bundle's `format` has to match the marker.
 Publishing replaces the file in place and members [wait for sync](architecture.md#reading-the-snapshot) when the attachment has yet to arrive.
 `format.ts` defines the title, marker and file name independently of the plugin's display name.
 Changing them would make existing snapshots unreadable.
@@ -111,7 +126,7 @@ The bundle must contain these fields.
 
 | Field | Value |
 | --- | --- |
-| `format` | The number `4` only |
+| `format` | The number `4`, or `3` in a snapshot of the previous format |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256, content }` entry per [payload file](#payload-files), including `preferences.json` and `addons.json` |
 
@@ -141,7 +156,7 @@ Each Git release includes `manifest.json` alongside the payload files.
 
 | Field | Value |
 | --- | --- |
-| `format` | The number `3` only |
+| `format` | The number `3`, or `2` in a release of the previous format |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256 }` entry per other file, including `preferences.json` and `addons.json` |
 

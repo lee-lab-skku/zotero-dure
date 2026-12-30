@@ -498,6 +498,37 @@ test("preview of add-ons, styles, and translators", () => {
     },
   ]);
   assert.equal(unavailable.unavailable[0].problem, "No HTTPS update manifest");
+  // The plugin itself is shared only while its own updates are on.
+  const own = (autoUpdate: "off" | "default") =>
+    previewAddons(
+      policy,
+      [
+        {
+          id: "better-bibtex@iris-advies.com",
+          name: "Own",
+          version: "7",
+          autoUpdate,
+          record:
+            autoUpdate === "off"
+              ? {
+                  id: "better-bibtex@iris-advies.com",
+                  autoUpdate,
+                  version: "7",
+                  spec: "https://example.org/own.xpi",
+                }
+              : {
+                  id: "better-bibtex@iris-advies.com",
+                  autoUpdate,
+                  updateURL: "https://example.org/own.json",
+                },
+        },
+      ],
+      "better-bibtex@iris-advies.com",
+    );
+  assert.equal(own("default").published.length, 1);
+  assert.equal(own("off").published.length, 0);
+  assert.match(own("off").unavailable[0].problem, /later snapshot format/);
+  assert.equal(own("off").unavailable[0].autoUpdate, "off");
   const styles = previewResources(
     [{ id: "a" }, { id: "missing" }],
     [

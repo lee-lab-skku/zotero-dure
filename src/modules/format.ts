@@ -10,8 +10,36 @@ export const SNAPSHOT_TITLE = "Zotero Dure snapshot";
  * an exact version, and 0.2.0 used format 3, which had no actions.
  */
 export const GROUP_FORMAT = 4;
+/**
+ * The format before the current one. A version reads both and writes only
+ * the current one, so members whose plugin updated first keep restoring
+ * until the administrator publishes again, and that publication replaces
+ * the earlier snapshot in place.
+ */
+export const PREVIOUS_GROUP_FORMAT = 3;
 /** A Git release's manifest format, which was 1 in 0.1.0 and 2 in 0.2.0. */
 export const RELEASE_FORMAT = 3;
+export const PREVIOUS_RELEASE_FORMAT = 2;
+
+/**
+ * A snapshot whose format is later than this version writes. Updating the
+ * plugin resolves it, unlike a format that no supported version reads.
+ */
+export class NewerFormat extends Error {
+  constructor(readonly format: number) {
+    super("Snapshot format " + format + " needs a newer Zotero Dure");
+  }
+}
+
+/**
+ * Whether a format number is one that this version reads. Throws for a later
+ * format, which is not invalid, only unknown here.
+ */
+function isReadable(format: unknown, current: number, previous: number) {
+  if (typeof format === "number" && Number.isInteger(format) && format > current)
+    throw new NewerFormat(format);
+  return format === current || format === previous;
+}
 export const MARKER_PREFIX = "Zotero Dure snapshot format: ";
 const HASH_PREFIX = "Zotero Dure snapshot sha256: ";
 export const BUNDLE_NAME = "snapshot.json";
@@ -65,11 +93,11 @@ export function snapshotExtra(sha256: string) {
  * optional file of Actions & Tags actions, styles, translators, and Better BibTeX data files, which keep the name they have in
  * the `better-bibtex` folder.
  */
-export function isPayloadName(name: string) {
+export function isPayloadName(name: string, actions = true) {
   return (
     name === "preferences.json" ||
     name === "addons.json" ||
-    name === ACTIONS_NAME ||
+    (actions && name === ACTIONS_NAME) ||
     name.endsWith(".csl") ||
     name.endsWith(".js") ||
     isBetterBibtexFileName(name)
@@ -79,14 +107,15 @@ export function isPayloadName(name: string) {
 /**
  * Checks the names that a manifest or a bundle lists: each is a safe payload
  * name, unique regardless of case, and both required files are present.
+ * The previous formats had no file of actions, so one there is no payload.
  */
-function checkPayloadNames(names: unknown[]) {
+function checkPayloadNames(names: unknown[], actions = true) {
   const seen = new Set<string>();
   for (const name of names) {
     if (
       typeof name !== "string" ||
       !safeFilename(name) ||
-      !isPayloadName(name) ||
+      !isPayloadName(name, actions) ||
       seen.has(name.toLowerCase())
     )
       throw new Error("Invalid or duplicate snapshot filename");
@@ -101,7 +130,8 @@ export interface SnapshotFile {
   sha256: string;
 }
 export interface Manifest {
-  format: typeof RELEASE_FORMAT;
+  /** The current format, or the previous one in a release read back. */
+  format: number;
   createdAt: string;
   files: SnapshotFile[];
 }
@@ -110,16 +140,20 @@ export interface Manifest {
 export function parseManifest(value: unknown): Manifest {
   if (
     !isRecord(value) ||
-    value.format !== RELEASE_FORMAT ||
+    !isReadable(value.format, RELEASE_FORMAT, PREVIOUS_RELEASE_FORMAT) ||
     typeof value.createdAt !== "string" ||
     !Number.isFinite(Date.parse(value.createdAt)) ||
     !Array.isArray(value.files)
   )
     throw new Error("Unsupported or invalid snapshot manifest");
+  const format = value.format as number;
   const files: unknown[] = value.files;
-  checkPayloadNames(files.map((entry) => isRecord(entry) && entry.name));
+  checkPayloadNames(
+    files.map((entry) => isRecord(entry) && entry.name),
+    format === RELEASE_FORMAT,
+  );
   return {
-    format: RELEASE_FORMAT,
+    format,
     createdAt: value.createdAt,
     files: files.map((entry) => {
       const { name, sha256 } = entry as Record<string, unknown>;
@@ -179,12 +213,13 @@ export function encodeBundle(
 
 /**
  * Reads a bundle and checks its envelope, its names, and each file's digest.
- * The payload's contents are validated afterwards, as for a release.
+ * The payload's contents are validated afterwards, as for a release. The
+ * format returned is the current one or the previous one.
  */
 export function decodeBundle(
   data: Uint8Array,
   sha256: Hasher,
-): { createdAt: string; files: VerifiedFile[] } {
+): { format: number; createdAt: string; files: VerifiedFile[] } {
   let value: unknown;
   try {
     value = JSON.parse(payloadText({ name: BUNDLE_NAME, data }));
@@ -193,14 +228,18 @@ export function decodeBundle(
   }
   if (
     !isRecord(value) ||
-    value.format !== GROUP_FORMAT ||
+    !isReadable(value.format, GROUP_FORMAT, PREVIOUS_GROUP_FORMAT) ||
     typeof value.createdAt !== "string" ||
     !Number.isFinite(Date.parse(value.createdAt)) ||
     !Array.isArray(value.files)
   )
     throw new Error("Unsupported or invalid snapshot bundle");
+  const format = value.format as number;
   const entries: unknown[] = value.files;
-  checkPayloadNames(entries.map((entry) => isRecord(entry) && entry.name));
+  checkPayloadNames(
+    entries.map((entry) => isRecord(entry) && entry.name),
+    format === GROUP_FORMAT,
+  );
   const files = entries.map((entry) => {
     const { name, sha256: digest, content } = entry as Record<string, unknown>;
     if (typeof digest !== "string" || !SHA256.test(digest))
@@ -212,7 +251,7 @@ export function decodeBundle(
       throw new Error("Snapshot checksum mismatch: " + String(name));
     return { name: name as string, sha256: digest, data: bytes };
   });
-  return { createdAt: value.createdAt, files };
+  return { format, createdAt: value.createdAt, files };
 }
 
 /**

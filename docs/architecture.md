@@ -71,6 +71,7 @@ The Git steps apply only to builds with [Git delivery](git-delivery.md) and a se
    Block publishing if an add-on needs an [exact download](#add-on-installation) and has none.
    Stop preparation if a payload file is not UTF-8 text, because the group bundle carries each file as text.
 1. Compare the capture with the current snapshots for the preview.
+   Say so when a current snapshot has the [previous format](snapshot.md#compatibility), because publishing then changes what members on older versions can read.
 1. After confirmation, check every destination against the preview.
    Reject the preparation if the group, policy, destinations or any destination's current snapshot changed.
 1. Publish exactly the confirmed files.
@@ -105,7 +106,8 @@ An administrator handles moving conflicting items to the trash.
 Refuse to publish to the group if any of these conditions holds.
 
 - **Count** &mdash; More than one snapshot item exists outside the trash.
-- **Item** &mdash; The existing item lacks the Document type, required title or current marker.
+- **Item** &mdash; The existing item lacks the Document type, the required title or a marker for the current or previous format.
+- **Later format** &mdash; A newer version of the plugin published the item, so this one asks for an update instead of replacing it.
 - **Attachment** &mdash; Excluding trashed attachments, the item has multiple attachments or an attachment other than a stored `snapshot.json`.
 - **Sync** &mdash; The local file awaits download or is in conflict.
   Writing over it would conflict with the server's newer file.
@@ -116,6 +118,7 @@ How the group write proceeds depends on the state of the snapshot.
 - **Missing attachment** &mdash; If the item already exists without an attachment, import the bundle on that same item.
 - **Replacement** &mdash; Write the bundle to a temporary file and rename it over the attachment's file.
   Save the item's Extra field and mark the attachment for upload in one transaction.
+  An item of the previous format becomes one of the current format this way, without a second item.
 - **Failure** &mdash; Erase a newly created item or attachment, or write the previous file back.
   Reload the item and attachment from the database.
   Zotero rolls back the database without reverting the objects in memory.
@@ -127,6 +130,8 @@ How the group write proceeds depends on the state of the snapshot.
 If more than one snapshot item exists outside the trash, report the conflict and restore nothing.
 For one item, reject a missing or invalid digest line in Extra.
 Apply the bundle only when its SHA-256 matches that digest.
+Read the current format and the [previous one](snapshot.md#compatibility), and require the bundle to name the same format as the item.
+Report a later format as a plugin that needs an update, not as a broken item.
 
 If the attachment itself has yet to sync, wait without applying anything.
 If the attachment exists but the file is missing or its digest differs, request the file with `Zotero.Sync.Runner.downloadFile` and read it again.
@@ -237,3 +242,5 @@ These rules apply to add-ons.
 - **Missing exact download** &mdash; Block publishing instead of omitting the add-on, because **Off** says that the version matters.
 - **Verification** &mdash; Check the downloaded add-on's ID and version before installation continues, and cancel it on a mismatch.
 - **Self-update** &mdash; Install Zotero Dure itself last, because updating it can shut down the running plugin.
+- **Own version** &mdash; Block publishing while the policy selects Zotero Dure itself with automatic updates **Off**.
+  Members held at that version could not read a later [snapshot format](snapshot.md#compatibility), nor get the version that reads it from such a snapshot.

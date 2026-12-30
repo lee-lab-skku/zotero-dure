@@ -34,6 +34,7 @@ Use the status to decide what to do next.
 | Waiting for the file | Check group file syncing and wait for the next sync |
 | The file does not match the item | Wait for the next sync and ask an administrator to check if the mismatch persists |
 | More than one snapshot | Ask an administrator to resolve the extra items before restoration can continue |
+| The snapshot needs a newer Zotero Dure | Update the plugin in Zotero's plugin list, or wait for Zotero to update it; nothing is restored until then |
 | The snapshot item cannot be read | Restoration stops until the item can be read, so report the error to an administrator |
 | An add-on failed to install | Resolve the error and retry, bearing in mind that settings already applied stay in place |
 
@@ -61,6 +62,9 @@ Zotero Dure never trashes or deletes existing snapshot items.
   Use **Added By** and **Modified By** to identify the administrator's item.
   Keep that item and move only the extras to the trash.
   Publishing remains blocked until only one remains.
+- **Earlier format** &mdash; After Zotero Dure updates, the preview may say that the current snapshot has the previous format.
+  Members whose plugin has updated keep restoring it, and publishing replaces it in place.
+  Members on older versions then restore nothing until Zotero updates their plugin.
 - **Item cannot be updated** &mdash; If the preview explicitly reports that an item cannot be updated, move that item to the trash.
   Publishing can then create a new item.
 - **Missing item** &mdash; Trashing the item leaves members without a snapshot.

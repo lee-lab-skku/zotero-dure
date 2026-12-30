@@ -75,9 +75,13 @@ Members receive that setting too.
 | **Off** | Get exactly the administrator's version, even if theirs is newer |
 
 With **Default** or **On**, members may get a newer version than you tested, so use **Off** when the version matters.
-Publishing stops if the preview finds no download for an **Off** version.
-Update the add-on, change its setting or remove it from the policy, then preview again.
 An add-on without an HTTPS update manifest that offers a compatible version is left out, and the preview reports it.
+
+Publishing stops in two cases, until you update the add-on, change its setting or remove it from the policy and preview again.
+
+- **No download** &mdash; The preview finds no download for an **Off** version.
+- **Zotero Dure itself** &mdash; You selected Zotero Dure while its setting is **Off**.
+  Members held at one version could not follow a later change to the snapshot format.
 
 ### Better BibTeX data files
 
@@ -96,11 +100,14 @@ Choose from the actions in your profile's Actions & Tags settings and select **A
 A snapshot shares the whole action, including its script, so check the code for anything private first.
 
 Members get the actions they lack and keep all their others.
-If a member already has an action, its content and on/off state follow the snapshot.
-Shortcuts are never shared: members keep their own, and an action that a member gets for the first time has none.
-An action that only a shortcut starts therefore needs one from each member.
-To turn an action off for everyone, such as one that Actions & Tags creates itself, turn it off in your profile and share it.
-Removing an action from the policy leaves members' copies in place.
+These rules apply to an action that the policy shares.
+
+- **Content and on/off state** &mdash; Both follow the snapshot, also for a member who already has the action.
+  To turn an action off for everyone, such as one that Actions & Tags creates itself, turn it off in your profile and share it.
+- **Shortcuts** &mdash; They are never shared: members keep their own, and an action that a member gets for the first time has none.
+  An action that only a shortcut starts therefore needs one from each member.
+- **Removal** &mdash; Removing an action from the policy leaves members' copies in place.
+
 Members need the Actions & Tags add-on, which you can [share as well](#add-ons-styles-and-translators), and a restart to load changed actions.
 
 ### Better BibTeX citation keys
