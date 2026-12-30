@@ -207,7 +207,7 @@ describe("policy-selected styles and translators", function () {
       );
       store({
         shared: action("Shared", { data: "return 2;", shortcut: "Ctrl+J" }),
-        added: action("Added"),
+        added: action("Added", { shortcut: "Ctrl+L" }),
         private: action("Private"),
       });
       const prepared = await preparePublication();
@@ -215,6 +215,9 @@ describe("policy-selected styles and translators", function () {
         prepared.content.actions.map(({ id }) => id),
         ["shared", "added"],
       );
+      // Shortcuts stay out of a snapshot.
+      for (const { action: shared } of prepared.content.actions)
+        assert.notProperty(shared, "shortcut");
       assert.deepEqual(prepared.preview.actions.missing, [{ id: "absent" }]);
       assert.notProperty(prepared.content.preferences, list);
       await publishSnapshot(prepared);

@@ -30,6 +30,7 @@ import {
   actionTitle,
   parseActions,
   readActions,
+  withoutShortcut,
   writeActions,
   type ActionRecord,
 } from "./actions";
@@ -499,9 +500,9 @@ async function capture(policy: Policy, current: PublicationContent[]) {
       name,
       data,
     })),
-    actions: installedActions.filter(({ id }) =>
-      actions.published.some((entry) => entry.id === id),
-    ),
+    actions: installedActions
+      .filter(({ id }) => actions.published.some((entry) => entry.id === id))
+      .map(({ id, action }) => ({ id, action: withoutShortcut(action) })),
   };
   const describe = (entry: AddonPreview["unavailable"][number]) =>
     entry.name + ": " + entry.problem;

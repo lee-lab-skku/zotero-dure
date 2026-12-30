@@ -61,7 +61,8 @@ Members set Zotero's automatic update setting for the add-on to the same value.
 ## Action records
 
 Each record in `actions.json` has the `id` under which Actions & Tags stores the action and the `action` object itself.
-The object needs integers in `event` and `operation`, a string in `data`, a boolean in `enabled` and, if present, a string in `shortcut`.
+The object needs integers in `event` and `operation`, a string in `data` and a boolean in `enabled`.
+Publishing leaves out `shortcut`, and restoration [ignores](architecture.md#actions--tags-actions) one that is present after checking that it is a string.
 Other fields, such as `name` and `showInMenu`, pass through unchanged.
 
 ## Group snapshot item

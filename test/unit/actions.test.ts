@@ -7,6 +7,7 @@ import {
   mergeAction,
   parseActions,
   readActions,
+  withoutShortcut,
   writeActions,
   type Action,
 } from "../../src/modules/actions";
@@ -48,7 +49,11 @@ function storeOf(actions: Record<string, Action>, writes: string[] = []) {
 
 test("validates action records", () => {
   const record = { id: "copyNoteLink", action: action("Copy") };
-  assert.deepEqual(parseActions([record]), [record]);
+  // A shortcut in a snapshot is checked and then left out.
+  assert.deepEqual(parseActions([record]), [
+    { id: "copyNoteLink", action: withoutShortcut(action("Copy")) },
+  ]);
+  assert.equal("shortcut" in action("Copy"), true);
   // Numeric shortcuts, missing code, and similar never reach a profile.
   for (const invalid of [
     [record, record],
@@ -77,7 +82,7 @@ test("the actions' preferences are protected and their neighbors are not", () =>
   );
 });
 
-test("merging keeps a member's other actions and shortcut, and sets the on/off state", () => {
+test("merging keeps a member's other actions and shortcuts, and sets the on/off state", () => {
   const writes: string[] = [];
   const own = action("Own");
   const store = storeOf(
@@ -103,7 +108,8 @@ test("merging keeps a member's other actions and shortcut, and sets the on/off s
     { id: "own", action: own },
     { id: "shared", action: action("Shared", { shortcut: "Ctrl+K" }) },
     { id: "builtIn", action: action("Built in", { enabled: false }) },
-    { id: "added", action: action("Added", { shortcut: "Ctrl+L" }) },
+    // A new action arrives without the administrator's shortcut.
+    { id: "added", action: action("Added") },
   ]);
   // The list names a new action only once its value is there.
   assert.equal(writes.at(-1), ACTIONS_PREFERENCE);
@@ -115,9 +121,10 @@ test("merging keeps a member's other actions and shortcut, and sets the on/off s
 test("actions reach a profile without any, and never overwrite a broken list", () => {
   const empty = storeOf({});
   empty.values.clear();
-  const published = [{ id: "a", action: action("A") }];
+  const published = [{ id: "a", action: action("A", { shortcut: "Ctrl+J" }) }];
+  const restored = [{ id: "a", action: action("A") }];
   assert.equal(writeActions(published, () => {}, empty), true);
-  assert.deepEqual(readActions(empty), published);
+  assert.deepEqual(readActions(empty), restored);
 
   for (const broken of ["{", '{"a":1}', 5]) {
     const store = storeOf({});
@@ -133,7 +140,7 @@ test("actions reach a profile without any, and never overwrite a broken list", (
   store.values.set(ACTIONS_PREFERENCE + ".a", "{");
   assert.deepEqual(readActions(store), []);
   assert.equal(writeActions(published, () => {}, store), true);
-  assert.deepEqual(readActions(store), published);
+  assert.deepEqual(readActions(store), restored);
   assert.equal(store.values.get(ACTIONS_PREFERENCE), '["a"]');
 });
 
@@ -156,7 +163,8 @@ test("comparison ignores field order and the shortcut", () => {
     changedActions([{ id: "a", action: action("B") }], current).replaced.length,
     1,
   );
-  const { shortcut: _, ...without } = action("A");
+  const without = withoutShortcut(action("A"));
   assert.equal("shortcut" in mergeAction(action("A"), without), false);
+  assert.equal(mergeAction(action("A", { shortcut: "Ctrl+J" })).shortcut, "");
   assert.equal(actionTitle({ id: "a", action: action("") }), "a");
 });

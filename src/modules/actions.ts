@@ -50,6 +50,17 @@ function isAction(value: unknown): value is Action {
   );
 }
 
+/**
+ * An action as a snapshot carries it, without its shortcut. A key
+ * combination depends on a member's computer and other add-ons, as an
+ * account or a path does, so it is never published and never restored.
+ */
+export function withoutShortcut(action: Action): Action {
+  const shared = { ...action };
+  delete shared.shortcut;
+  return shared;
+}
+
 export function parseActions(value: unknown): ActionRecord[] {
   if (!Array.isArray(value)) throw new Error("Invalid actions.json");
   const seen = new Set<string>();
@@ -62,7 +73,8 @@ export function parseActions(value: unknown): ActionRecord[] {
     )
       throw new Error("Invalid or duplicate action record");
     seen.add(entry.id);
-    return { id: entry.id, action: entry.action };
+    // A snapshot that still names a shortcut does not get to set it.
+    return { id: entry.id, action: withoutShortcut(entry.action) };
   });
 }
 
@@ -112,14 +124,14 @@ export function actionText(value: unknown): string {
 /**
  * A published action as a member gets it. What a snapshot carries is the
  * group's policy, so whether the action is on follows it like the code does:
- * an administrator can turn an action off for everyone. Only the shortcut of
- * an action that the member already has stays the member's.
+ * an administrator can turn an action off for everyone. The shortcut is the
+ * member's own: an action they already have keeps it, and a new one starts
+ * without any, as an action made in Actions & Tags does.
  */
 export function mergeAction(published: Action, current?: Action): Action {
-  if (!current) return published;
-  const merged: Action = { ...published };
-  if (current.shortcut === undefined) delete merged.shortcut;
-  else merged.shortcut = current.shortcut;
+  const merged = withoutShortcut(published);
+  if (!current) merged.shortcut = "";
+  else if (current.shortcut !== undefined) merged.shortcut = current.shortcut;
   return merged;
 }
 

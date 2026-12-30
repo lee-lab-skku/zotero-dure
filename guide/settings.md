@@ -96,7 +96,9 @@ Choose from the actions in your profile's Actions & Tags settings and select **A
 A snapshot shares the whole action, including its script, so check the code for anything private first.
 
 Members get the actions they lack and keep all their others.
-If a member already has an action, its content and on/off state follow the snapshot while its shortcut stays the member's.
+If a member already has an action, its content and on/off state follow the snapshot.
+Shortcuts are never shared: members keep their own, and an action that a member gets for the first time has none.
+An action that only a shortcut starts therefore needs one from each member.
 To turn an action off for everyone, such as one that Actions & Tags creates itself, turn it off in your profile and share it.
 Removing an action from the policy leaves members' copies in place.
 Members need the Actions & Tags add-on, which you can [share as well](#add-ons-styles-and-translators), and a restart to load changed actions.
