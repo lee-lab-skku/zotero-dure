@@ -110,12 +110,14 @@ export function actionText(value: unknown): string {
 }
 
 /**
- * A published action as a member gets it. Whether an action is on and which
- * shortcut it has are personal, so a member who already has it keeps both.
+ * A published action as a member gets it. What a snapshot carries is the
+ * group's policy, so whether the action is on follows it like the code does:
+ * an administrator can turn an action off for everyone. Only the shortcut of
+ * an action that the member already has stays the member's.
  */
 export function mergeAction(published: Action, current?: Action): Action {
   if (!current) return published;
-  const merged: Action = { ...published, enabled: current.enabled };
+  const merged: Action = { ...published };
   if (current.shortcut === undefined) delete merged.shortcut;
   else merged.shortcut = current.shortcut;
   return merged;

@@ -241,11 +241,7 @@ describe("policy-selected styles and translators", function () {
       assert.deepEqual(read("own"), own);
       assert.deepEqual(
         read("shared"),
-        action("Shared", {
-          data: "return 2;",
-          enabled: false,
-          shortcut: "Ctrl+K",
-        }),
+        action("Shared", { data: "return 2;", shortcut: "Ctrl+K" }),
       );
       assert.deepEqual(read("added"), action("Added"));
       assert.deepEqual((await previewRestoration())!.changes!.actions, {

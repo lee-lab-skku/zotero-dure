@@ -714,6 +714,7 @@ test("a member's preview lists only what restoring would change", () => {
       { id: "a", action: { ...sharedAction("1"), name: "Added" } },
       { id: "b", action: { ...sharedAction("2"), name: "Changed" } },
       { id: "c", action: sharedAction("1") },
+      { id: "d", action: { ...sharedAction("1"), name: "Off", enabled: false } },
     ],
   };
   const installed = (
@@ -740,7 +741,9 @@ test("a member's preview lists only what restoring would change", () => {
       ],
       actions: [
         { id: "b", action: { ...sharedAction("1"), name: "Changed" } },
-        { id: "c", action: { ...sharedAction("1"), enabled: false } },
+        // A member's own shortcut is no change, and their on/off state is.
+        { id: "c", action: { ...sharedAction("1"), shortcut: "Ctrl+K" } },
+        { id: "d", action: { ...sharedAction("1"), name: "Off" } },
       ],
     },
     (a, b) => Number(a) - Number(b),
@@ -778,7 +781,7 @@ test("a member's preview lists only what restoring would change", () => {
   });
   assert.deepEqual(changes.actions, {
     added: ["Added"],
-    replaced: ["Changed"],
+    replaced: ["Changed", "Off"],
   });
   assert.equal(changesNothing(changes), false);
   const none = { added: [], replaced: [] };

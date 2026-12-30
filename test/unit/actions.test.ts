@@ -77,7 +77,7 @@ test("the actions' preferences are protected and their neighbors are not", () =>
   );
 });
 
-test("merging keeps a member's other actions, on/off state, and shortcut", () => {
+test("merging keeps a member's other actions and shortcut, and sets the on/off state", () => {
   const writes: string[] = [];
   const own = action("Own");
   const store = storeOf(
@@ -88,20 +88,21 @@ test("merging keeps a member's other actions, on/off state, and shortcut", () =>
         enabled: false,
         shortcut: "Ctrl+K",
       }),
+      builtIn: action("Built in"),
     },
     writes,
   );
   const published = [
     { id: "shared", action: action("Shared", { shortcut: "Ctrl+J" }) },
     { id: "added", action: action("Added", { shortcut: "Ctrl+L" }) },
+    // Turned off in the administrator's profile, so off for everyone.
+    { id: "builtIn", action: action("Built in", { enabled: false }) },
   ];
   assert.equal(writeActions(published, () => {}, store), true);
   assert.deepEqual(readActions(store), [
     { id: "own", action: own },
-    {
-      id: "shared",
-      action: action("Shared", { enabled: false, shortcut: "Ctrl+K" }),
-    },
+    { id: "shared", action: action("Shared", { shortcut: "Ctrl+K" }) },
+    { id: "builtIn", action: action("Built in", { enabled: false }) },
     { id: "added", action: action("Added", { shortcut: "Ctrl+L" }) },
   ]);
   // The list names a new action only once its value is there.
@@ -136,15 +137,21 @@ test("actions reach a profile without any, and never overwrite a broken list", (
   assert.equal(store.values.get(ACTIONS_PREFERENCE), '["a"]');
 });
 
-test("comparison ignores field order and personal choices", () => {
+test("comparison ignores field order and the shortcut", () => {
   const { name, ...rest } = action("A");
-  const current = [
-    { id: "a", action: { name, ...rest, enabled: false, shortcut: "Ctrl+K" } },
-  ];
+  const current = [{ id: "a", action: { name, ...rest, shortcut: "Ctrl+K" } }];
   assert.deepEqual(changedActions([{ id: "a", action: action("A") }], current), {
     added: [],
     replaced: [],
   });
+  // A member who turned the action off gets it back as published.
+  assert.deepEqual(
+    changedActions(
+      [{ id: "a", action: action("A") }],
+      [{ id: "a", action: action("A", { enabled: false }) }],
+    ).replaced,
+    [{ id: "a", action: action("A") }],
+  );
   assert.equal(
     changedActions([{ id: "a", action: action("B") }], current).replaced.length,
     1,

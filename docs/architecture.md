@@ -202,8 +202,10 @@ A snapshot therefore carries selected actions as [records of their own](snapshot
 
 - **Merge** &mdash; Add a missing action to the member's list and update one they already have.
   Leave every other action as it is, including one that an earlier snapshot carried.
-- **Personal choices** &mdash; Keep whether an existing action is on and which shortcut it has.
-  A member who gets the action for the first time receives the administrator's values.
+- **On/off state** &mdash; Set it from the snapshot like the rest of the action, because what a snapshot carries is the group's policy.
+  An administrator can therefore turn an action off for everyone, such as one that Actions & Tags creates at its first start.
+- **Shortcut** &mdash; Keep the shortcut of an action that the member already has.
+  A member who gets the action for the first time receives the administrator's.
 - **Unreadable list** &mdash; Stop instead of writing a new list over one that cannot be read.
 - **Order** &mdash; Write each action before the list names it, and before [add-ons](#add-on-installation), so that a newly installed Actions & Tags finds them.
 - **Restart** &mdash; Return `restored-restart` when an action changed.

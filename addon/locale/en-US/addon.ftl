@@ -103,7 +103,7 @@ translators-description = Only the translators listed here are published.
 better-bibtex-files-heading = Better BibTeX data files
 better-bibtex-files-description = Only the files listed here are published, from the better-bibtex folder of this profile's Zotero data directory. Members' copies of these files are replaced, and their other files are kept. List the exception tables that the citation-key formula looks up, such as a file read by .acronym("name"), so that the formula and its tables are published together.
 actions-heading = Actions & Tags actions
-actions-description = Only the actions listed here are published, with their full code. Members keep their other actions, and for an action they already have, whether it is on and its shortcut.
+actions-description = Only the actions listed here are published, with their full code. Members keep their other actions, and for an action they already have, its shortcut. Whether an action is on follows your profile.
 no-entries = None listed.
 add-installed = Add
 
