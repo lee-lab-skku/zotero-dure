@@ -96,6 +96,15 @@ export const PROTECTIONS: readonly Protection[] = [
     reason:
       "An Actions & Tags action. Select it under Actions & Tags actions instead.",
   },
+  // Turned off or slowed down, these would stop this plugin's own updates
+  // as well, and members held at one version could not read a later snapshot
+  // format. An add-on's own Automatic Updates setting holds a version instead.
+  {
+    kind: "branch",
+    match: "extensions.update",
+    reason:
+      "Zotero's settings for updating plugins, which also keep Zotero Dure itself up to date. To hold a plugin at one version, set its Automatic Updates to Off.",
+  },
   // Derived from the package identity so that the rule follows a rename. The
   // stored publication policy lives here, so no snapshot carries it.
   {

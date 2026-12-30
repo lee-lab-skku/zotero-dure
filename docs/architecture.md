@@ -38,6 +38,8 @@ They are the only filter that members apply, so they also bound what an altered 
 - **Reasons** &mdash; Each protection carries its reason as data, which the policy editor shows.
 - **Own settings** &mdash; The plugin's own branch derives from `prefsPrefix` in `package.json`, so the rule follows a rename, and it covers the stored policy.
 - **Namespace** &mdash; Names outside `extensions.` are protected, because publishing reads nothing else.
+- **Own updates** &mdash; Zotero's settings for updating plugins, the branch `extensions.update`, are protected.
+  Turned off, they would hold the plugin itself at one version, like an [exact version](#add-on-installation) of it in a snapshot.
 - **New entries** &mdash; A preference that holds an account, a secret, or a local path belongs in the protections.
   Leaving it outside the policy is not enough, because a later policy change could select it.
 

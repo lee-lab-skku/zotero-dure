@@ -33,6 +33,8 @@ The policy editor shows each with its reason.
 - **Actions & Tags actions** &mdash; Their preferences hold your whole list, so select single [actions](#actions--tags-actions) instead.
 - **Actions & Tags link bridge token** &mdash; It authorizes local requests to that plugin.
 - **Zotero Dure's own settings** &mdash; These include the selected group and the publication policy.
+- **Plugin update settings** &mdash; Zotero's own settings for updating plugins, under `extensions.update`, also keep Zotero Dure up to date.
+  To hold a plugin at one version, set its [Automatic Updates](#add-ons-styles-and-translators) to **Off**.
 - **Credential-like names** &mdash; Any preference whose name contains password, passwd, secret, token, API key, or credential.
 - **Names outside `extensions.`** &mdash; Firefox's own settings, such as network and security preferences, which publishing never reads.
 

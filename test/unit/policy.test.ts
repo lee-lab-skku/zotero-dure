@@ -50,6 +50,9 @@ const PROTECTED = [
   "extensions.someplugin.accessToken",
   "extensions.someplugin.secret",
   "extensions.someplugin.Password",
+  "extensions.update.enabled",
+  "extensions.update.autoUpdateDefault",
+  "extensions.update.interval",
   "network.proxy.type",
   "xpinstall.signatures.required",
   "extensions",
@@ -67,6 +70,9 @@ test("fixed protections cover accounts, paths, own settings, credentials, and na
     "extensions.zotero.translators.better-bibtex.autoExportDelay",
     "extensions.zotero.translators.better-bibtex.citekeyFormat",
     "extensions.actionsTags.rulesInit",
+    // Only Zotero's own switches for plugin updates, not names that resemble them.
+    "extensions.updates.enabled",
+    "extensions.someplugin.update.enabled",
   ])
     assert.equal(isProtectedPreference(key), false, key);
 });

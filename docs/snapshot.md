@@ -30,6 +30,7 @@ These rules keep a path open from one version to the next.
 - **The plugin itself** &mdash; A snapshot never holds Zotero Dure at an [exact version](architecture.md#add-on-installation).
   Members held there could not read a later format, nor get the version that reads it.
   Publishing refuses to write such a record, and restoration ignores one that an earlier version or an edit left.
+  Zotero's own settings for updating plugins are [protected](architecture.md#preference-protections) for the same reason.
 - **Publishing profiles** &mdash; Update every profile that publishes to a group before the first publication in a new format.
   Versions up to 0.2.1 take a later format for an item to move to the trash, which would remove the newer snapshot.
 
