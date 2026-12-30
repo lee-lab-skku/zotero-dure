@@ -29,6 +29,7 @@ import {
   previewResources,
   type PublicationContent,
 } from "../../src/modules/preview";
+import { withoutOwnPin } from "../../src/modules/addons";
 
 const policy: Policy = {
   format: 1,
@@ -529,6 +530,26 @@ test("preview of add-ons, styles, and translators", () => {
   assert.equal(own("off").published.length, 0);
   assert.match(own("off").unavailable[0].problem, /later snapshot format/);
   assert.equal(own("off").unavailable[0].autoUpdate, "off");
+  // Restoration leaves out such a record, and only that one.
+  const records = [
+    ...own("off").unavailable.map((entry) => entry.record!),
+    ...own("default").published.map((entry) => entry.record),
+    {
+      id: "other@example.org",
+      autoUpdate: "off" as const,
+      version: "1",
+      spec: "https://example.org/other.xpi",
+    },
+  ];
+  assert.deepEqual(
+    withoutOwnPin(records, "better-bibtex@iris-advies.com").map(
+      (record) => [record.id, record.autoUpdate],
+    ),
+    [
+      ["better-bibtex@iris-advies.com", "default"],
+      ["other@example.org", "off"],
+    ],
+  );
   const styles = previewResources(
     [{ id: "a" }, { id: "missing" }],
     [

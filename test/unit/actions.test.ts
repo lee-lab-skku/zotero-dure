@@ -7,6 +7,8 @@ import {
   mergeAction,
   parseActions,
   readActions,
+  readStoredActions,
+  requireActionList,
   withoutShortcut,
   writeActions,
   type Action,
@@ -142,6 +144,56 @@ test("actions reach a profile without any, and never overwrite a broken list", (
   assert.equal(writeActions(published, () => {}, store), true);
   assert.deepEqual(readActions(store), restored);
   assert.equal(store.values.get(ACTIONS_PREFERENCE), '["a"]');
+});
+
+test("a member's list and shortcut survive entries that are not valid actions", () => {
+  // A list can name actions under IDs that this plugin would not write.
+  const store = storeOf({ own: action("Own") });
+  store.values.set(ACTIONS_PREFERENCE, JSON.stringify(["own", 5, " spaced"]));
+  store.values.set(
+    ACTIONS_PREFERENCE + ". spaced",
+    JSON.stringify(action("Spaced")),
+  );
+  // An object that is no valid action still holds the member's shortcut.
+  store.values.set(
+    ACTIONS_PREFERENCE,
+    JSON.stringify(["own", 5, " spaced", "loose"]),
+  );
+  store.values.set(
+    ACTIONS_PREFERENCE + ".loose",
+    JSON.stringify({ name: "Loose", shortcut: "Ctrl+K" }),
+  );
+  assert.deepEqual(
+    readActions(store).map(({ id }) => id),
+    ["own"],
+  );
+  assert.deepEqual(
+    readStoredActions(store).map(({ id }) => id),
+    ["own", "loose"],
+  );
+  const published = [
+    { id: "loose", action: action("Loose") },
+    { id: "new", action: action("New") },
+  ];
+  assert.equal(writeActions(published, () => {}, store), true);
+  assert.deepEqual(JSON.parse(String(store.values.get(ACTIONS_PREFERENCE))), [
+    "own",
+    5,
+    " spaced",
+    "loose",
+    "new",
+  ]);
+  assert.deepEqual(
+    JSON.parse(String(store.values.get(ACTIONS_PREFERENCE + ".loose"))),
+    action("Loose", { shortcut: "Ctrl+K" }),
+  );
+  assert.equal(writeActions(published, () => {}, store), false);
+  // A shortcut that is no string is not a choice to keep.
+  assert.equal(mergeAction(action("A"), { shortcut: 1 }).shortcut, "");
+
+  assert.doesNotThrow(() => requireActionList(store));
+  store.values.set(ACTIONS_PREFERENCE, "{");
+  assert.throws(() => requireActionList(store), /cannot be read/);
 });
 
 test("comparison ignores field order and the shortcut", () => {

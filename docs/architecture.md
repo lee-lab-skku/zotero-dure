@@ -50,6 +50,7 @@ The settings pane and the plugin's lifecycle follow these rules.
   Save an edit only when the whole policy validates, and otherwise show the error at the control.
   Keep decisions and comparisons in the pure functions of `publicationPolicy.ts` and `preview.ts`, with unit tests, and keep the editor to rendering them.
 - **Stale operations** &mdash; Changing the group or a delivery setting stops a running operation at its next guarded step.
+  So does a policy change that switches the profile between publishing and restoring.
   The plugin queues a restoration with the new settings.
 - **Delivery section** &mdash; Show the group path's caution wherever that path is chosen or published to, which is always in a build without the Git path.
   Detect Git and the repository's access when the section first shows the repository settings, when they change, and on **Detect again**.
@@ -107,7 +108,8 @@ Refuse to publish to the group if any of these conditions holds.
 
 - **Count** &mdash; More than one snapshot item exists outside the trash.
 - **Item** &mdash; The existing item lacks the Document type, the required title or a marker for the current or previous format.
-- **Later format** &mdash; A newer version of the plugin published the item, so this one asks for an update instead of replacing it.
+- **Later format** &mdash; A newer version of the plugin published the item or its bundle, so this one asks for an update instead of replacing it.
+  The same holds for a later Git release.
 - **Attachment** &mdash; Excluding trashed attachments, the item has multiple attachments or an attachment other than a stored `snapshot.json`.
 - **Sync** &mdash; The local file awaits download or is in conflict.
   Writing over it would conflict with the server's newer file.
@@ -212,7 +214,8 @@ A snapshot therefore carries selected actions as [records of their own](snapshot
 - **Shortcut** &mdash; Never publish or restore it, because a key combination depends on a member's computer and other add-ons, as an account or a path does.
   Publishing leaves it out, and restoration ignores one that a snapshot carries.
   A member keeps the shortcut of an action they already have, and a new action arrives without one.
-- **Unreadable list** &mdash; Stop instead of writing a new list over one that cannot be read.
+- **Unreadable list** &mdash; Stop instead of writing a new list over one that cannot be read, and check this before the first write of a restoration.
+  Extend the stored list as it is, since an entry that the plugin would not write may still name a member's action.
 - **Order** &mdash; Write each action before the list names it, and before [add-ons](#add-on-installation), so that a newly installed Actions & Tags finds them.
 - **Restart** &mdash; Return `restored-restart` when an action changed.
   Actions & Tags lists new actions and runs startup actions only after a restart.
@@ -244,3 +247,4 @@ These rules apply to add-ons.
 - **Self-update** &mdash; Install Zotero Dure itself last, because updating it can shut down the running plugin.
 - **Own version** &mdash; Block publishing while the policy selects Zotero Dure itself with automatic updates **Off**.
   Members held at that version could not read a later [snapshot format](snapshot.md#compatibility), nor get the version that reads it from such a snapshot.
+  Ignore such a record when restoring, because an earlier version could publish one and an edit can add one.

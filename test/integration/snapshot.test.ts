@@ -1,6 +1,7 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
 import type Addon from "../../src/addon";
+import { getAddonManager } from "../../src/modules/addons";
 import {
   BUNDLE_NAME,
   SNAPSHOT_TITLE,
@@ -1268,6 +1269,16 @@ describe("plugin lifecycle and snapshots", function () {
       await mark(5);
       assert.include(await restoreError(), "needs a newer Zotero Dure");
       assert.isTrue(Zotero.Prefs.get(pref, true));
+      // An administrator on this version does not publish over it either.
+      await setRole(group, "owner");
+      let refusal = "";
+      try {
+        await plugin().api.preparePublication();
+      } catch (error) {
+        refusal = String(error);
+      }
+      assert.include(refusal, "needs a newer Zotero Dure");
+      await setRole(group, "member");
 
       // The marker and the bundle have to name the same format.
       await mark(3);
@@ -1300,6 +1311,77 @@ describe("plugin lifecycle and snapshots", function () {
       await snapshot.saveTx();
       throw error;
     } finally {
+      await setRole(group, "member");
+    }
+  });
+
+  it("neither publishes nor restores Zotero Dure itself held at one version", async function () {
+    const request = Zotero.HTTP.request;
+    const own = (await getAddonManager().getAddonByID(config.addonID))!;
+    const setting = own.applyBackgroundUpdates;
+    const policy = String(Zotero.Prefs.get(POLICY_PREF, true));
+    const [snapshot] = await plugin().api.findSnapshots(group.libraryID);
+    const { path, bundle } = await bundleOf(snapshot);
+    const extra = String(snapshot.getField("extra"));
+    const original = await IOUtils.readUTF8(path);
+    // Nothing here may reach the network.
+    Zotero.HTTP.request = (() =>
+      Promise.reject(new Error("offline"))) as typeof Zotero.HTTP.request;
+    try {
+      // Publishing: selecting the plugin with its updates off blocks it.
+      await setRole(group, "owner");
+      own.applyBackgroundUpdates = 0;
+      Zotero.Prefs.set(
+        POLICY_PREF,
+        JSON.stringify({
+          ...JSON.parse(FIXTURE_POLICY),
+          addons: { mode: "include", ids: [{ id: config.addonID }] },
+        }),
+        true,
+      );
+      const prepared = await plugin().api.preparePublication();
+      assert.lengthOf(prepared.blocked, 1);
+      assert.match(prepared.blocked[0], /later snapshot format/);
+      own.applyBackgroundUpdates = setting;
+      Zotero.Prefs.set(POLICY_PREF, policy, true);
+
+      // Restoring: a snapshot that carries such a record leaves the plugin
+      // and its update setting alone, and applies the rest.
+      await setRole(group, "member");
+      const content = JSON.stringify([
+        {
+          id: config.addonID,
+          autoUpdate: "off",
+          version: "0.0.1",
+          spec: "https://example.invalid/zotero-dure.xpi",
+        },
+      ]);
+      const scratch = PathUtils.join(PathUtils.tempDir, "zotero-dure-own-pin.json");
+      await IOUtils.writeUTF8(scratch, content);
+      const entry = bundle.files.find((file) => file.name === "addons.json")!;
+      entry.content = content;
+      entry.sha256 = await sha256(scratch);
+      await IOUtils.remove(scratch);
+      await writeBundle(path, bundle);
+      snapshot.setField("extra", snapshotExtra(await sha256(path)));
+      await snapshot.saveTx();
+      const carried = JSON.parse(
+        bundle.files.find((file) => file.name === "preferences.json")!.content,
+      )[pref] as boolean;
+      Zotero.Prefs.set(pref, !carried, true);
+      plugin().data.lastApplied = undefined;
+      assert.equal(await plugin().api.restoreSnapshot(), "restored");
+      assert.equal(Zotero.Prefs.get(pref, true), carried);
+      const after = (await getAddonManager().getAddonByID(config.addonID))!;
+      assert.equal(after.applyBackgroundUpdates, setting);
+      assert.notEqual(after.version, "0.0.1");
+    } finally {
+      Zotero.HTTP.request = request;
+      own.applyBackgroundUpdates = setting;
+      Zotero.Prefs.set(POLICY_PREF, policy, true);
+      await IOUtils.writeUTF8(path, original);
+      snapshot.setField("extra", extra);
+      await snapshot.saveTx();
       await setRole(group, "member");
     }
   });

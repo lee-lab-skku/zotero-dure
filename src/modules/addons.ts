@@ -69,6 +69,18 @@ function parseAddon(entry: unknown): AddonRecord | undefined {
   }
 }
 
+/**
+ * Leaves out a record that would hold this plugin itself at one version.
+ * Publishing refuses to write one, but an earlier version could, and anyone
+ * who can edit the group can. Members held there could not read a later
+ * snapshot format, nor get the version that reads it.
+ */
+export function withoutOwnPin(records: AddonRecord[], self: string) {
+  return records.filter(
+    (record) => !(record.id === self && record.autoUpdate === "off"),
+  );
+}
+
 export function parseAddons(value: unknown): AddonRecord[] {
   if (!Array.isArray(value)) throw new Error("Invalid addons.json");
   const seen = new Set<string>();

@@ -65,6 +65,9 @@ Zotero Dure never trashes or deletes existing snapshot items.
 - **Earlier format** &mdash; After Zotero Dure updates, the preview may say that the current snapshot has the previous format.
   Members whose plugin has updated keep restoring it, and publishing replaces it in place.
   Members on older versions then restore nothing until Zotero updates their plugin.
+- **Later format** &mdash; If the preview says that a newer version published the snapshot, update Zotero Dure in this profile.
+  Version 0.2.1 or earlier reports such an item as one that cannot be updated.
+  Update the plugin there too, and leave the item out of the trash.
 - **Item cannot be updated** &mdash; If the preview explicitly reports that an item cannot be updated, move that item to the trash.
   Publishing can then create a new item.
 - **Missing item** &mdash; Trashing the item leaves members without a snapshot.

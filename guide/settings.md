@@ -77,11 +77,12 @@ Members receive that setting too.
 With **Default** or **On**, members may get a newer version than you tested, so use **Off** when the version matters.
 An add-on without an HTTPS update manifest that offers a compatible version is left out, and the preview reports it.
 
-Publishing stops in two cases, until you update the add-on, change its setting or remove it from the policy and preview again.
+Publishing stops in two cases, until you resolve the case and preview again.
 
 - **No download** &mdash; The preview finds no download for an **Off** version.
+  Update the add-on, change its setting or remove it from the policy.
 - **Zotero Dure itself** &mdash; You selected Zotero Dure while its setting is **Off**.
-  Members held at one version could not follow a later change to the snapshot format.
+  Members held at one version could not follow a later change to the snapshot format, so change the setting or remove it from the policy.
 
 ### Better BibTeX data files
 
@@ -109,6 +110,8 @@ These rules apply to an action that the policy shares.
 - **Removal** &mdash; Removing an action from the policy leaves members' copies in place.
 
 Members need the Actions & Tags add-on, which you can [share as well](#add-ons-styles-and-translators), and a restart to load changed actions.
+Versions up to 0.2.1 could publish the actions' preferences through a preference rule.
+Such a rule no longer shares them, and the preview does not list them as removed, so add each action here.
 
 ### Better BibTeX citation keys
 

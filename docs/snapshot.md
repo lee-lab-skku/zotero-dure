@@ -22,12 +22,16 @@ These rules keep a path open from one version to the next.
   A change to the common payload requires both numbers to change.
 - **One step** &mdash; A release raises a format by one at most and keeps reading the format that it replaces.
   Dropping that earlier format is a later release's change.
-- **Earlier rules** &mdash; Read an earlier format by its own rules.
+- **Earlier rules** &mdash; Read an earlier format's files by its own rules.
   The previous formats had no `actions.json`, so that file makes such a snapshot invalid.
+  The current [protections](architecture.md#preference-protections) apply to every format.
 - **Older plugins** &mdash; Members restore nothing from a later format until Zotero updates their plugin.
   Versions up to 0.2.1 report it as an unsupported format.
 - **The plugin itself** &mdash; A snapshot never holds Zotero Dure at an [exact version](architecture.md#add-on-installation).
   Members held there could not read a later format, nor get the version that reads it.
+  Publishing refuses to write such a record, and restoration ignores one that an earlier version or an edit left.
+- **Publishing profiles** &mdash; Update every profile that publishes to a group before the first publication in a new format.
+  Versions up to 0.2.1 take a later format for an item to move to the trash, which would remove the newer snapshot.
 
 These versions wrote the earlier formats.
 

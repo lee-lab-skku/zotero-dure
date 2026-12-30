@@ -170,6 +170,8 @@ function store(policy: Policy) {
   const before = isPublisher();
   savePolicy(policy);
   if (isPublisher() === before) return;
+  // A restoration that is still running belongs to the role just left.
+  addon.data.settingsRevision++;
   addon.data.deliveryListener?.();
   addon.data.restorationListener?.();
   void requestRestoration();
@@ -1226,10 +1228,16 @@ async function loadInstalled(): Promise<Installed> {
     title: translator.label,
   }));
   const betterBibtexFiles = await listBetterBibtexFiles();
-  const actions = readActions().map((entry) => ({
-    id: entry.id,
-    title: actionTitle(entry),
-  }));
+  // A list of actions that cannot be read leaves the other pickers usable.
+  let actions: { id: string; title: string }[] = [];
+  try {
+    actions = readActions().map((entry) => ({
+      id: entry.id,
+      title: actionTitle(entry),
+    }));
+  } catch (error) {
+    Zotero.logError(error instanceof Error ? error : new Error(String(error)));
+  }
   return { addons, styles, translators, betterBibtexFiles, actions };
 }
 

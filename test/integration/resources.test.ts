@@ -220,7 +220,22 @@ describe("policy-selected styles and translators", function () {
         assert.notProperty(shared, "shortcut");
       assert.deepEqual(prepared.preview.actions.missing, [{ id: "absent" }]);
       assert.notProperty(prepared.content.preferences, list);
-      await publishSnapshot(prepared);
+      const published = await publishSnapshot(prepared);
+      // Nor do they reach the file that members read.
+      const [written] = Zotero.Items.get(
+        (Zotero.Items.get(published.itemID!) as Zotero.Item).getAttachments(),
+      );
+      const file = (await IOUtils.readJSON(
+        (await written.getFilePathAsync()) as string,
+      )) as { files: { name: string; content: string }[] };
+      const shared = JSON.parse(
+        file.files.find((entry) => entry.name === "actions.json")!.content,
+      ) as { id: string; action: object }[];
+      assert.deepEqual(
+        shared.map(({ id }) => id),
+        ["shared", "added"],
+      );
+      for (const record of shared) assert.notProperty(record.action, "shortcut");
 
       await setOwner(67890);
       Zotero.Prefs.set(config.prefsPrefix + ".unconfirmedGroupID", 0, true);

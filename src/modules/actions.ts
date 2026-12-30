@@ -92,14 +92,27 @@ function parse(text: unknown): unknown {
   }
 }
 
-function listedIDs(store: PreferenceStore): string[] {
+/** The list as it is stored, with entries that this plugin would not write. */
+function storedList(store: PreferenceStore): unknown[] {
   const text = store.get(ACTIONS_PREFERENCE);
   if (text === undefined || text === "") return [];
   const ids = parse(text);
   // Writing over a list that cannot be read would lose the member's actions.
   if (!Array.isArray(ids))
     throw new Error("The list of Actions & Tags actions cannot be read");
-  return ids.filter(isActionID);
+  return ids;
+}
+
+function listedIDs(store: PreferenceStore): string[] {
+  return storedList(store).filter(isActionID);
+}
+
+/**
+ * Throws when the profile's list of actions cannot be read, so that
+ * restoration can stop before it changes anything.
+ */
+export function requireActionList(store = zoteroPreferences) {
+  storedList(store);
 }
 
 /** The profile's actions, without any whose stored value is not an action. */
@@ -107,6 +120,18 @@ export function readActions(store = zoteroPreferences): ActionRecord[] {
   return listedIDs(store).flatMap((id) => {
     const action = parse(store.get(ACTIONS_PREFERENCE + "." + id));
     return isAction(action) ? [{ id, action }] : [];
+  });
+}
+
+/**
+ * What a member's profile holds under each listed ID, including an object
+ * that is not a valid action. Restoration replaces such an object, and it
+ * still says which shortcut the member chose.
+ */
+export function readStoredActions(store = zoteroPreferences): ActionRecord[] {
+  return listedIDs(store).flatMap((id) => {
+    const action = parse(store.get(ACTIONS_PREFERENCE + "." + id));
+    return isRecord(action) ? [{ id, action }] : [];
   });
 }
 
@@ -130,8 +155,9 @@ export function actionText(value: unknown): string {
  */
 export function mergeAction(published: Action, current?: Action): Action {
   const merged = withoutShortcut(published);
-  if (!current) merged.shortcut = "";
-  else if (current.shortcut !== undefined) merged.shortcut = current.shortcut;
+  if (typeof current?.shortcut === "string") merged.shortcut = current.shortcut;
+  // A stored value that is no string is not a choice to keep.
+  else if (!current || current.shortcut !== undefined) merged.shortcut = "";
   return merged;
 }
 
@@ -164,8 +190,13 @@ export function writeActions(
   store = zoteroPreferences,
 ): boolean {
   if (!published.length) return false;
-  const listed = listedIDs(store);
-  const { added, replaced } = changedActions(published, readActions(store));
+  // The stored list is extended as it is: an entry that this plugin would
+  // not write may still name one of the member's own actions.
+  const listed = storedList(store);
+  const { added, replaced } = changedActions(
+    published,
+    readStoredActions(store),
+  );
   for (const { id, action } of [...added, ...replaced]) {
     beforeEach();
     store.set(ACTIONS_PREFERENCE + "." + id, JSON.stringify(action));

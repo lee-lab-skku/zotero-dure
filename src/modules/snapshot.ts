@@ -12,6 +12,7 @@ import {
   installedAddons,
   parseAddons,
   resolveAddons,
+  withoutOwnPin,
   type AddonRecord,
 } from "./addons";
 import {
@@ -30,6 +31,8 @@ import {
   actionTitle,
   parseActions,
   readActions,
+  readStoredActions,
+  requireActionList,
   withoutShortcut,
   writeActions,
   type ActionRecord,
@@ -483,7 +486,9 @@ async function capture(policy: Policy, current: PublicationContent[]) {
     ),
   );
 
-  const installedActions = readActions();
+  // Read only when asked for, so that a list that cannot be read stops no
+  // publication that leaves actions out.
+  const installedActions = policy.actions.length ? readActions() : [];
   const actions = previewResources(
     policy.actions,
     installedActions.map((entry) => ({
@@ -685,7 +690,10 @@ async function readCurrent(
     try {
       content = await reader();
     } catch (error) {
-      if (error instanceof ConfigurationChanged) throw error;
+      // A later format is no unreadable snapshot to publish over: a newer
+      // version wrote it, and this one would replace it with less.
+      if (error instanceof ConfigurationChanged || error instanceof NewerFormat)
+        throw error;
       previousError = String(error);
     }
   };
@@ -1034,7 +1042,10 @@ function validatePayload(files: VerifiedFile[], origin: string) {
   const preferences: Record<string, PreferenceValue> = parsePreferences(
     json("preferences.json"),
   );
-  const addons: AddonRecord[] = parseAddons(json("addons.json"));
+  const addons: AddonRecord[] = withoutOwnPin(
+    parseAddons(json("addons.json")),
+    config.addonID,
+  );
   const actions: ActionRecord[] = files.some(({ name }) => name === ACTIONS_NAME)
     ? parseActions(json(ACTIONS_NAME))
     : [];
@@ -1198,7 +1209,7 @@ async function inspect(): Promise<RestorationPreview | undefined> {
       betterBibtexFiles: await readBetterBibtexFiles(
         snapshot.betterBibtexFiles.map((file) => file.name),
       ),
-      actions: snapshot.actions.length ? readActions() : [],
+      actions: snapshot.actions.length ? readStoredActions() : [],
     },
     (a, b) => Services.vc.compare(a, b),
   );
@@ -1241,6 +1252,8 @@ async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
   );
   ensureAlive();
   if (addon.data.lastApplied === snapshot.fingerprint) return "unchanged";
+  // Checked before the first write, like the data files' targets.
+  if (snapshot.actions.length) requireActionList();
   // Data files come first, so that a citation-key formula among the
   // preferences meets its lookup tables in place.
   const changedFiles = await writeBetterBibtexFiles(
