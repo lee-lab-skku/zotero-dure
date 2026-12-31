@@ -29,6 +29,7 @@ The policy editor shows each with its reason.
 - **Accounts** &mdash; Zotero sync and WebDAV account names and the WebDAV server address.
   Passwords and API keys are kept in Zotero's login store, which the plugin does not read.
 - **Paths** &mdash; Zotero's data directory settings, the linked attachment base directory, and Better BibTeX's export attachment base directory.
+  Where Better BibTeX found programs such as Git, and the operating system it detected, stay local too.
 - **Better BibTeX auto-exports** &mdash; Each job is stored under its output file path.
 - **Actions & Tags actions** &mdash; Their preferences hold your whole list, so select single [actions](#actions--tags-actions) instead.
 - **Actions & Tags link bridge token** &mdash; It authorizes local requests to that plugin.

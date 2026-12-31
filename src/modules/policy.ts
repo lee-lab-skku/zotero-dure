@@ -77,6 +77,19 @@ export const PROTECTIONS: readonly Protection[] = [
     reason:
       "Better BibTeX base directory for attachment paths in exports, a local filesystem path.",
   },
+  // Better BibTeX stores where it found a program, such as Git, and runs the
+  // stored file if it exists.
+  {
+    kind: "branch",
+    match: "extensions.zotero.translators.better-bibtex.path",
+    reason:
+      "Programs that Better BibTeX runs, such as Git, each a local filesystem path.",
+  },
+  {
+    kind: "key",
+    match: "extensions.zotero.translators.better-bibtex.platform",
+    reason: "Operating system that Better BibTeX detected on this computer.",
+  },
   {
     kind: "key",
     match: "extensions.zotero.actionsTags.actions.linkBridgeToken",

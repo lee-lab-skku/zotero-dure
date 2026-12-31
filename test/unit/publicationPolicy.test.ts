@@ -359,6 +359,8 @@ test("overlaps report narrower rules and the keys they take over", () => {
     ),
     [
       "extensions.zotero.translators.better-bibtex.baseAttachmentPath",
+      "extensions.zotero.translators.better-bibtex.path",
+      "extensions.zotero.translators.better-bibtex.platform",
       "extensions.zotero.translators.better-bibtex.autoExport",
     ],
   );

@@ -51,6 +51,7 @@ describe("fixed preference protections", function () {
         "publisher-token",
       "extensions.zotero.translators.better-bibtex.autoExport.%2Fpublisher%2Fref%2Ebib":
         '{"path":"/publisher/ref.bib"}',
+      "extensions.zotero.translators.better-bibtex.path.git": "/publisher/git",
       "extensions.zotero-dure-fixture.apiKey": "publisher-key",
     };
     const protectedKeys = [...Object.keys(held), dataDirKey, groupKey];

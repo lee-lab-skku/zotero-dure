@@ -41,6 +41,9 @@ const PROTECTED = [
   "extensions.zotero.baseAttachmentPath",
   "extensions.zotero.translators.better-bibtex.baseAttachmentPath",
   "extensions.zotero.translators.better-bibtex.autoExport.%2Fhome%2Fa%2Fref%2Ebib",
+  "extensions.zotero.translators.better-bibtex.path.git",
+  "extensions.zotero.translators.better-bibtex.path.git.show",
+  "extensions.zotero.translators.better-bibtex.platform",
   "extensions.zotero.actionsTags.actions.linkBridgeToken",
   config.prefsPrefix + ".groupID",
   config.prefsPrefix + ".policy",
@@ -68,6 +71,7 @@ test("fixed protections cover accounts, paths, own settings, credentials, and na
     "extensions.zotero.actionsTags.actions.reviewCollectionKey",
     "extensions.zotero.translators.better-bibtex.autoExport",
     "extensions.zotero.translators.better-bibtex.autoExportDelay",
+    "extensions.zotero.translators.better-bibtex.autoExportPathReplaceSpace",
     "extensions.zotero.translators.better-bibtex.citekeyFormat",
     "extensions.actionsTags.rulesInit",
     // Only Zotero's own switches for plugin updates, not names that resemble them.
