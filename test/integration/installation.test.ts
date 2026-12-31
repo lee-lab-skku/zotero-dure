@@ -8,6 +8,7 @@ import {
   installAddon,
   servesInstalledPackage,
 } from "../../src/modules/addons";
+import { snapshotExtra } from "../../src/modules/format";
 
 const ID = "zotero-dure-integration-fixture@example.invalid";
 
@@ -196,6 +197,147 @@ describe("native add-on installation", function () {
       assert.isFalse(await servesInstalledPackage(spec("2.0"), installed));
     } finally {
       Zotero.HTTP.request = request;
+    }
+  });
+
+  it("restores the rest when an add-on fails, names it, and retries only that one", async function () {
+    const plugin = (Zotero as unknown as Record<string, Addon>)[
+      config.addonInstance
+    ];
+    const pref = "extensions.zotero.automaticSnapshots";
+    const groupKey = config.prefsPrefix + ".groupID";
+    const policyKey = config.prefsPrefix + ".policy";
+    const unconfirmedKey = config.prefsPrefix + ".unconfirmedGroupID";
+    const saved = [pref, groupKey, policyKey, unconfirmedKey].map(
+      (key) => [key, Zotero.Prefs.get(key, true)] as const,
+    );
+    const own = (await manager.getAddonByID(config.addonID))!;
+    const setting = own.applyBackgroundUpdates;
+    const group = new Zotero.Group({
+      groupID: 98791,
+      name: "Add-on failure lab",
+      description: "Fixture",
+      version: 1,
+    });
+    await Zotero.Users.setCurrentUserID(12345);
+    const setOwner = async (owner: number) => {
+      group.fromJSON(
+        {
+          owner,
+          admins: [],
+          members: [12345],
+          libraryEditing: "members",
+          fileEditing: "members",
+        },
+        12345,
+      );
+      await group.saveTx();
+    };
+    const restore = async () => {
+      try {
+        return await plugin.api.restoreSnapshot();
+      } catch (failure) {
+        return String(failure);
+      }
+    };
+    const write = async (path: string, text: string) => {
+      await IOUtils.writeUTF8(path, text);
+      return IOUtils.computeHexDigest(path, "sha256");
+    };
+    try {
+      await setOwner(12345);
+      Zotero.Prefs.set(groupKey, group.id, true);
+      Zotero.Prefs.set(unconfirmedKey, 0, true);
+      Zotero.Prefs.set(pref, false, true);
+      Zotero.Prefs.set(
+        policyKey,
+        JSON.stringify({
+          format: 1,
+          preferences: [
+            {
+              branch: "extensions.zotero",
+              mode: "include",
+              keys: [{ key: "automaticSnapshots" }],
+            },
+          ],
+          addons: { mode: "include", ids: [] },
+          styles: [],
+          translators: [],
+        }),
+        true,
+      );
+      await plugin.data.operation;
+      const { itemID } = await plugin.api.publishSnapshot(
+        await plugin.api.preparePublication(),
+      );
+      // Add two add-ons to the published snapshot: one that is not installed
+      // and has no reachable download, and after it one that is installed.
+      const item = Zotero.Items.get(itemID!) as Zotero.Item;
+      const [attachment] = Zotero.Items.get(item.getAttachments());
+      const path = (await attachment.getFilePathAsync()) as string;
+      const bundle = (await IOUtils.readJSON(path)) as {
+        files: { name: string; sha256: string; content: string }[];
+      };
+      const updateURL = "https://example.invalid/update.json";
+      const content = JSON.stringify([
+        { id: ID, autoUpdate: "default", updateURL },
+        { id: config.addonID, autoUpdate: "on", updateURL },
+      ]);
+      const entry = bundle.files.find((file) => file.name === "addons.json")!;
+      entry.content = content;
+      entry.sha256 = await write(
+        PathUtils.join(directory, "addons.json"),
+        content,
+      );
+      const digest = await write(path, JSON.stringify(bundle));
+      item.setField("extra", snapshotExtra(digest));
+      await item.saveTx();
+
+      await setOwner(11111);
+      Zotero.Prefs.set(pref, true, true);
+      own.applyBackgroundUpdates = manager.AUTOUPDATE_DEFAULT;
+      plugin.data.lastApplied = undefined;
+      const first = await restore();
+      assert.include(first, ID);
+      assert.isFalse(Zotero.Prefs.get(pref, true));
+      const after = (await manager.getAddonByID(config.addonID))!;
+      assert.equal(after.applyBackgroundUpdates, manager.AUTOUPDATE_ENABLE);
+
+      // As after a sync: the add-on is tried again, the settings are not.
+      Zotero.Prefs.set(pref, true, true);
+      await runAction();
+      assert.include(plugin.data.status, "except for these add-ons");
+      assert.include(plugin.data.status, ID);
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+
+      // Once it is there, the restoration is complete.
+      await installAddon(
+        { id: ID, version: "1.0", spec: spec("1.0") },
+        () => true,
+        localManager,
+      );
+      assert.equal(await restore(), "restored");
+      assert.equal(await restore(), "unchanged");
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+    } finally {
+      own.applyBackgroundUpdates = setting;
+      for (const [key, value] of saved)
+        if (value === undefined) Zotero.Prefs.clear(key, true);
+        else Zotero.Prefs.set(key, value as string | number | boolean, true);
+      plugin.data.lastApplied = undefined;
+      await group.eraseTx();
+    }
+
+    // Restores the way the plugin does after a sync, through its status.
+    async function runAction() {
+      await Zotero.Notifier.trigger(
+        "finish" as _ZoteroTypes.Notifier.Event,
+        "sync",
+        [],
+      );
+      for (let i = 0; i < 100 && !plugin.data.operation; i++)
+        await Zotero.Promise.delay(20);
+      await plugin.data.operation;
     }
   });
 

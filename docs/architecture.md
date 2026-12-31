@@ -179,6 +179,7 @@ Invalid data and mismatched payload checksums are errors.
   Report an invalid highest release without falling back to an older one.
 - **Repeats** &mdash; Skip a snapshot whose fingerprint matches the one already applied in this session.
   On either path, a restart applies it again and enforces the carried settings over the member's changes.
+  If [add-ons failed](#add-on-installation), only those are tried again in the same session.
 
 ### Applying the payload
 
@@ -246,6 +247,10 @@ These rules apply to add-ons.
   Any member who can edit the group could have changed that URL, so use it only if its file is identical to the administrator's installed package.
 - **Missing exact download** &mdash; Block publishing instead of omitting the add-on, because **Off** says that the version matters.
 - **Verification** &mdash; Check the downloaded add-on's ID and version before installation continues, and cancel it on a mismatch.
+- **Failure** &mdash; Go on with the other add-ons and then report every failure with the add-on's name or ID.
+  One add-on without a compatible version or a working download must not keep members from getting the rest.
+  Count the snapshot as applied, so that the next sync tries only the failed add-ons and leaves the settings alone.
+  Repeat the restart notice with the failures, because the files and actions that need it are already in place.
 - **Self-update** &mdash; Install Zotero Dure itself last, because updating it can shut down the running plugin.
 - **Own version** &mdash; Block publishing while the policy selects Zotero Dure itself with automatic updates **Off**.
   Members held at that version could not read a later [snapshot format](snapshot.md#compatibility), nor get the version that reads it from such a snapshot.

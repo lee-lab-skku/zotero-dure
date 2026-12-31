@@ -36,7 +36,7 @@ Use the status to decide what to do next.
 | More than one snapshot | Ask an administrator to resolve the extra items before restoration can continue |
 | The snapshot needs a newer Zotero Dure | Update the plugin in Zotero's plugin list, or wait for Zotero to update it; nothing is restored until then |
 | The snapshot item cannot be read | Restoration stops until the item can be read, so report the error to an administrator |
-| An add-on failed to install | Resolve the error and retry, bearing in mind that settings already applied stay in place |
+| Restored except for some add-ons | Everything else is in place, and the add-ons listed are tried again after the next sync; report a problem that persists to an administrator |
 
 The item can sync before its attachment.
 Once the attachment arrives, Zotero Dure requests the file if it is missing or differs from the item's checksum.

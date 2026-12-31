@@ -66,8 +66,8 @@ Your own publication policy does not filter the snapshot.
 1. Check the status in the pane or select **Check now**.
 1. Restart Zotero if an add-on requires it or the status asks for it.
 
-If an add-on installation fails, earlier settings stay applied.
-Resolve the reported problem and retry.
+If an add-on cannot be installed, everything else in the snapshot still applies.
+The status names the add-on and the problem, and Zotero Dure tries it again after the next sync.
 
 ## Operating in an editable group
 

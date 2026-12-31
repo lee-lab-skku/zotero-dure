@@ -13,6 +13,7 @@ import {
   restoreSnapshot,
   retryPendingPush,
   EmptyPublication,
+  IncompleteRestoration,
   InvalidSnapshotItem,
   type PublicationResult,
   type RestorationPreview,
@@ -77,6 +78,19 @@ function errorMessage(error: unknown, publishing = false) {
     return getString("settings-changed");
   if (error instanceof EmptyPublication)
     return getString("publish-needs-policy");
+  if (error instanceof IncompleteRestoration) {
+    Zotero.logError(error);
+    return [
+      getString("restored-incomplete"),
+      ...error.failures.map(({ name, error: { message } }) =>
+        getString("addon-failed", { name, problem: message }),
+      ),
+      getString("addon-retry"),
+      ...(error.status === "restored-restart"
+        ? [getString("restart-needed")]
+        : []),
+    ].join("\n");
+  }
   if (error instanceof PendingSnapshot)
     return getString(`waiting-${error.reason}`);
   if (error instanceof MultipleSnapshots)

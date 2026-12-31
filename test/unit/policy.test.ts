@@ -22,6 +22,7 @@ import {
 } from "../../src/modules/betterBibtex";
 import {
   applyAddon,
+  applyAddons,
   findVersionURL,
   parseAddons,
   resolveAddons,
@@ -457,6 +458,49 @@ test("restoring an add-on keeps or installs a version by its update setting", as
   await released.apply(off);
   await released.apply(follow);
   assert.deepEqual(released.state(), ["3", 1]);
+});
+
+test("a failed add-on is reported by name and does not keep the others from being applied", async () => {
+  const updateURL = "https://example.org/update.json";
+  const record = (id: string) =>
+    ({ id, autoUpdate: "default", updateURL }) as const;
+  const addons: Record<string, any> = {
+    present: { name: "Present", version: "1" },
+    pinned: { name: "Pinned add-on", version: "1" },
+  };
+  const manager = {
+    getAddonByID: async (id: string) => addons[id] ?? null,
+    getInstallForURL: async () => {
+      throw new Error("no download");
+    },
+  } as any;
+  const findNewest = async (id: string) => {
+    throw new Error("nothing for " + id);
+  };
+  const records = [
+    record("missing"),
+    { id: "pinned", autoUpdate: "off", version: "2", spec: "https://e.org/2" },
+    record("present"),
+  ] as any;
+  const failures = await applyAddons(records, () => true, manager, findNewest);
+  assert.deepEqual(
+    failures.map(({ id, name, error }) => [id, name, error.message]),
+    [
+      ["missing", "missing", "nothing for missing"],
+      ["pinned", "Pinned add-on", "no download"],
+    ],
+  );
+  assert.equal(addons.present.applyBackgroundUpdates, 1);
+
+  // A stop during an add-on is no failure of it, and nothing follows.
+  delete addons.present.applyBackgroundUpdates;
+  let alive = true;
+  const stopped = await applyAddons(records, () => alive, manager, async (id) => {
+    alive = false;
+    return findNewest(id);
+  });
+  assert.deepEqual(stopped, []);
+  assert.equal(addons.present.applyBackgroundUpdates, undefined);
 });
 
 test("capture makes records by update setting and looks up only selected add-ons", async () => {

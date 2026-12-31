@@ -338,6 +338,43 @@ export async function applyAddon(
   if (installed) installed.applyBackgroundUpdates = setting;
 }
 
+/** An add-on that restoration could not bring to its published state. */
+export interface AddonFailure {
+  id: string;
+  /** The installed add-on's name, or the ID of a missing one. */
+  name: string;
+  error: Error;
+}
+
+/**
+ * Applies every record in order. A failure does not keep the add-ons after
+ * it from being installed; all failures are returned instead. Stops early
+ * once `alive` is false, which the caller has to check.
+ */
+export async function applyAddons(
+  records: AddonRecord[],
+  alive: () => boolean,
+  manager: InstallManager = getAddonManager(),
+  findNewest = findNewestDownload,
+): Promise<AddonFailure[]> {
+  const failures: AddonFailure[] = [];
+  for (const record of records) {
+    if (!alive()) break;
+    try {
+      await applyAddon(record, alive, manager, findNewest);
+    } catch (error) {
+      if (!alive()) break;
+      const current = await manager.getAddonByID(record.id);
+      failures.push({
+        id: record.id,
+        name: current?.name || record.id,
+        error: error instanceof Error ? error : new Error(String(error)),
+      });
+    }
+  }
+  return failures;
+}
+
 export async function installAddon(
   record: AddonDownload,
   alive: () => boolean,
@@ -352,7 +389,7 @@ export async function installAddon(
   await new Promise<void>((resolve, reject) => {
     const fail = (message: string) => {
       install.removeListener(listener);
-      reject(new Error(record.id + ": " + message));
+      reject(new Error(message));
     };
     const listener = {
       onDownloadEnded() {

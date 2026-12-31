@@ -28,6 +28,10 @@ export default class Addon {
     observer: undefined as string | undefined,
     operation: undefined as Promise<unknown> | undefined,
     lastApplied: undefined as string | undefined,
+    // The add-ons of that snapshot that failed, and the status without them.
+    incomplete: undefined as
+      | { status: "restored" | "restored-restart"; addons: string[] }
+      | undefined,
     status: "",
     // The administrator's latest preview, awaiting confirmation, and the
     // last publishing message.

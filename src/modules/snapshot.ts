@@ -8,11 +8,12 @@ import {
   type PreferenceValue,
 } from "./policy";
 import {
-  applyAddon,
+  applyAddons,
   installedAddons,
   parseAddons,
   resolveAddons,
   withoutOwnPin,
+  type AddonFailure,
   type AddonRecord,
 } from "./addons";
 import {
@@ -1243,7 +1244,56 @@ async function loadRelease(): Promise<Snapshot | "missing-release"> {
   return readRelease(release, settings.url.url);
 }
 
+/**
+ * Everything in the snapshot was applied except some add-ons. `status` is
+ * what restoration would have returned without these failures.
+ */
+export class IncompleteRestoration extends Error {
+  constructor(
+    readonly status: "restored" | "restored-restart",
+    readonly failures: AddonFailure[],
+  ) {
+    super(
+      "Some add-ons could not be installed: " +
+        failures
+          .map(({ name, error }) => `${name} (${error.message})`)
+          .join(", "),
+    );
+  }
+}
+
 async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
+  // In the same session, a snapshot is not applied again, so that a member's
+  // later changes last until the next start. Only its failed add-ons are.
+  const repeated = addon.data.lastApplied === snapshot.fingerprint;
+  const incomplete = repeated ? addon.data.incomplete : undefined;
+  if (repeated && !incomplete) return "unchanged";
+  const status = incomplete?.status ?? (await applySettings(snapshot));
+  // Self-update must be last: it can shut down this plugin's sandbox.
+  const records = snapshot.addons
+    .filter(({ id }) => !incomplete || incomplete.addons.includes(id))
+    .sort(
+      (a, b) =>
+        Number(a.id === config.addonID) - Number(b.id === config.addonID),
+    );
+  ensureAlive();
+  const failures = await applyAddons(
+    records,
+    () =>
+      addon.data.alive &&
+      addon.data.settingsRevision === activeSettingsRevision,
+  );
+  ensureAlive();
+  addon.data.lastApplied = snapshot.fingerprint;
+  addon.data.incomplete = failures.length
+    ? { status, addons: failures.map(({ id }) => id) }
+    : undefined;
+  if (failures.length) throw new IncompleteRestoration(status, failures);
+  return status;
+}
+
+/** Applies everything but the add-ons. */
+async function applySettings(snapshot: Snapshot) {
   // Match translators by ID so a renamed, newer local copy cannot win
   // Zotero's duplicate-file resolution after restoring the carried version.
   const translators = snapshotTranslatorTargets(
@@ -1251,7 +1301,6 @@ async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
     snapshot.translators.length ? await Zotero.Translators.getAll() : [],
   );
   ensureAlive();
-  if (addon.data.lastApplied === snapshot.fingerprint) return "unchanged";
   // Checked before the first write, like the data files' targets.
   if (snapshot.actions.length) requireActionList();
   // Data files come first, so that a citation-key formula among the
@@ -1282,25 +1331,13 @@ async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
     );
   }
   if (translators.length) await Zotero.Translators.reinit();
-  // Self-update must be last: it can shut down this plugin's sandbox.
-  const ordered = [...snapshot.addons].sort(
-    (a, b) => Number(a.id === config.addonID) - Number(b.id === config.addonID),
-  );
-  for (const record of ordered) {
-    ensureAlive();
-    await applyAddon(
-      record,
-      () =>
-        addon.data.alive &&
-        addon.data.settingsRevision === activeSettingsRevision,
-    );
-  }
   ensureAlive();
-  addon.data.lastApplied = snapshot.fingerprint;
   // Better BibTeX keeps a table it has read until Zotero restarts, and reads
   // charmap.csv only at startup. Actions & Tags lists new actions in its
   // menus and runs those for its startup event only after a restart.
-  return changedFiles.length || actionsChanged ? "restored-restart" : "restored";
+  return changedFiles.length || actionsChanged
+    ? ("restored-restart" as const)
+    : ("restored" as const);
 }
 
 // The UI and public API share the same operation gate.
