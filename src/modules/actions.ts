@@ -103,8 +103,9 @@ function storedList(store: PreferenceStore): unknown[] {
   return ids;
 }
 
+/** The valid IDs in the list, each once: a snapshot may not repeat one. */
 function listedIDs(store: PreferenceStore): string[] {
-  return storedList(store).filter(isActionID);
+  return [...new Set(storedList(store).filter(isActionID))];
 }
 
 /**

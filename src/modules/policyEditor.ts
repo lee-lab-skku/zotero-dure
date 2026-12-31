@@ -172,6 +172,9 @@ function store(policy: Policy) {
   if (isPublisher() === before) return;
   // A restoration that is still running belongs to the role just left.
   addon.data.settingsRevision++;
+  // The settings may have changed while the profile published, so a snapshot
+  // applied before that does not count as applied.
+  addon.data.lastApplied = undefined;
   addon.data.deliveryListener?.();
   addon.data.restorationListener?.();
   void requestRestoration();
@@ -847,9 +850,13 @@ function renderPreview() {
     betterBibtexFiles,
     actions,
   } = prepared.preview;
-  if (prepared.emptyPolicy)
+  if (prepared.empty)
     container.append(
-      element("p", { class: "empty-policy" }, text("policy-empty")),
+      element(
+        "p",
+        { class: "empty-policy" },
+        text(prepared.empty === "policy" ? "policy-empty" : "content-empty"),
+      ),
     );
   container.append(
     element(
@@ -1117,7 +1124,7 @@ function renderPublication() {
   const { prepared } = addon.data.publication;
   if (publish)
     publish.disabled =
-      !prepared || prepared.emptyPolicy || !!prepared.blocked.length;
+      !prepared || !!prepared.empty || !!prepared.blocked.length;
 }
 
 // Whole editor ----------------------------------------------------------

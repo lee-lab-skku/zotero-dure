@@ -173,6 +173,8 @@ describe("Better BibTeX data files", function () {
   });
 
   after(async function () {
+    // The other suites share this Zotero session.
+    plugin().data.restartNeeded = false;
     for (const key of [
       "policy",
       "publishToGroup",
@@ -344,8 +346,12 @@ describe("Better BibTeX data files", function () {
     );
     assert.isFalse(await IOUtils.exists(lab + ".zotero-dure.tmp"));
 
-    // Unchanged tables need no restart.
+    // Applied again, as by Check now, the table is in place but not yet read.
     assert.equal(await plugin().api.restoreSnapshot(), "unchanged");
+    plugin().data.lastApplied = undefined;
+    assert.equal(await plugin().api.restoreSnapshot(), "restored-restart");
+    // After a restart, unchanged tables need no other one.
+    plugin().data.restartNeeded = false;
     plugin().data.lastApplied = undefined;
     assert.equal(await plugin().api.restoreSnapshot(), "restored");
 

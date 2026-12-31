@@ -181,6 +181,8 @@ describe("plugin lifecycle and snapshots", function () {
 
   before(async function () {
     await plugin().data.operation;
+    // Earlier suites in this Zotero session changed actions and data files.
+    plugin().data.restartNeeded = false;
     const request = Zotero.HTTP.request;
     Zotero.HTTP.request = ((method: string, url: string, options: object) => {
       if (url === "https://example.com")
@@ -346,7 +348,7 @@ describe("plugin lifecycle and snapshots", function () {
     Zotero.Prefs.set(pref, false, true);
     try {
       const prepared = await plugin().api.preparePublication();
-      assert.isTrue(prepared.emptyPolicy);
+      assert.equal(prepared.empty, "policy");
       assert.deepEqual(prepared.content.preferences, {});
       assert.deepEqual(
         prepared.destinations.map((entry) => entry.destination),
@@ -370,10 +372,29 @@ describe("plugin lifecycle and snapshots", function () {
     }
   });
 
+  it("refuses to publish when a policy selects nothing", async function () {
+    // The editor adds a rule like this one, before it has any keys.
+    const policy = JSON.parse(FIXTURE_POLICY);
+    policy.preferences[0].keys = [];
+    Zotero.Prefs.set(POLICY_PREF, JSON.stringify(policy), true);
+    try {
+      let message = "";
+      try {
+        await publish();
+      } catch (error) {
+        message = String(error);
+      }
+      assert.include(message, "selects nothing");
+      assert.isEmpty(await plugin().api.findSnapshots(group.libraryID));
+    } finally {
+      Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
+    }
+  });
+
   it("publishes what the stored policy selects and compares it with the last snapshot", async function () {
     Zotero.Prefs.set(pref, false, true);
     const prepared = await plugin().api.preparePublication();
-    assert.isFalse(prepared.emptyPolicy);
+    assert.isUndefined(prepared.empty);
     assert.deepEqual(prepared.content.preferences, { [pref]: false });
     assert.deepEqual(prepared.destinations[0].diff.preferences.added, [
       { key: pref, value: false },
@@ -414,28 +435,39 @@ describe("plugin lifecycle and snapshots", function () {
         ),
       };
     };
+    // Another shared preference, since a snapshot must not become empty.
+    const branch = "extensions.zotero-dure-fixture";
+    const kept = { [branch + ".kept"]: 1 };
+    const policy = JSON.parse(FIXTURE_POLICY);
+    policy.preferences.push({ branch, mode: "include", keys: [{ key: "kept" }] });
     try {
+      Zotero.Prefs.set(branch + ".kept", 1, true);
+      Zotero.Prefs.set(POLICY_PREF, JSON.stringify(policy), true);
       Zotero.Prefs.clear(pref, true);
       assert.isTrue(Zotero.Prefs.get(pref, true));
       const first = await publishDefault();
-      assert.deepEqual(first.carried, { [pref]: true });
+      assert.deepEqual(first.carried, { [pref]: true, ...kept });
       assert.deepEqual(first.diff.changed, [
         { key: pref, before: false, after: true },
       ]);
       // The snapshot now matches the profile and still carries the default,
       // so members who missed the first one receive it from the second.
-      assert.deepEqual((await publishDefault()).carried, { [pref]: true });
+      assert.deepEqual((await publishDefault()).carried, {
+        [pref]: true,
+        ...kept,
+      });
 
       // A policy that no longer lists the preference.
-      const without = JSON.parse(FIXTURE_POLICY);
+      const without = JSON.parse(JSON.stringify(policy));
       without.preferences[0].keys = [];
       Zotero.Prefs.set(POLICY_PREF, JSON.stringify(without), true);
       const removed = await publishDefault();
-      assert.deepEqual(removed.carried, {});
+      assert.deepEqual(removed.carried, kept);
       // Selecting it again does not bring back a default nobody carries.
-      Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
-      assert.deepEqual((await publishDefault()).carried, {});
+      Zotero.Prefs.set(POLICY_PREF, JSON.stringify(policy), true);
+      assert.deepEqual((await publishDefault()).carried, kept);
     } finally {
+      Zotero.Prefs.clear(branch + ".kept", true);
       Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
       Zotero.Prefs.set(pref, false, true);
       await publishDefault();
@@ -1032,7 +1064,15 @@ describe("plugin lifecycle and snapshots", function () {
     Zotero.Prefs.set(POLICY_PREF, "", true);
     Zotero.Prefs.clear(unconfirmed, true);
     assert.equal(await restore(), "unconfirmed");
-    const win = await openSettings();
+    let win = await openSettings();
+    const removeRule = () => {
+      const rule = win.document.querySelector(
+        'li.rule[data-branch="extensions.zotero"]',
+      )!;
+      [...rule.querySelectorAll("button")]
+        .find((entry) => entry.textContent === "Remove rule")!
+        .click();
+    };
     try {
       await waitFor(
         () => byID(win, "restoration")!.textContent!.includes(pref),
@@ -1058,20 +1098,39 @@ describe("plugin lifecycle and snapshots", function () {
       Zotero.Prefs.set(pref, true, true);
 
       // Emptying it asks for confirmation again before anything changes.
-      const rule = win.document.querySelector(
-        'li.rule[data-branch="extensions.zotero"]',
-      )!;
-      [...rule.querySelectorAll("button")]
-        .find((entry) => entry.textContent === "Remove rule")!
-        .click();
+      removeRule();
       await waitFor(
         () =>
           plugin().data.status.includes("Nothing from this group") &&
           !!byID(win, "apply"),
         "confirmation after emptying the policy",
       );
-      plugin().data.lastApplied = undefined;
       assert.equal(await restore(), "unconfirmed");
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+
+      // Apply restores although this session applied the snapshot before.
+      byID<HTMLButtonElement>(win, "apply")!.click();
+      await waitFor(
+        () => Zotero.Prefs.get(pref, true) === false,
+        "snapshot applied again after publishing",
+      );
+      await plugin().data.operation;
+      assert.include(plugin().data.status, "Snapshot restored");
+
+      // The group can be confirmed while a policy is stored, when the user
+      // was a member until a sync. Removing the policy still asks first.
+      await closeSettings(win);
+      Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
+      assert.equal(Zotero.Prefs.get(unconfirmed, true), 0);
+      Zotero.Prefs.set(pref, true, true);
+      win = await openSettings();
+      removeRule();
+      await waitFor(
+        () => !plugin().data.status.includes("This profile publishes"),
+        "end of the publishing role",
+      );
+      await waitFor(() => !plugin().data.operation, "restoration check");
+      assert.include(plugin().data.status, "Nothing from this group");
       assert.isTrue(Zotero.Prefs.get(pref, true));
     } finally {
       Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);

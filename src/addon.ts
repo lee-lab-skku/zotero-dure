@@ -28,10 +28,10 @@ export default class Addon {
     observer: undefined as string | undefined,
     operation: undefined as Promise<unknown> | undefined,
     lastApplied: undefined as string | undefined,
-    // The add-ons of that snapshot that failed, and the status without them.
-    incomplete: undefined as
-      | { status: "restored" | "restored-restart"; addons: string[] }
-      | undefined,
+    // The IDs of that snapshot's add-ons that failed.
+    incomplete: undefined as string[] | undefined,
+    // Whether a restored data file or action waits for Zotero to restart.
+    restartNeeded: false,
     status: "",
     // The administrator's latest preview, awaiting confirmation, and the
     // last publishing message.

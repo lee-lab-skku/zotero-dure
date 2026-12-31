@@ -120,6 +120,17 @@ test("merging keeps a member's other actions and shortcuts, and sets the on/off 
   assert.deepEqual(writes, []);
 });
 
+test("an ID that the list repeats is read once, so a snapshot can carry the action", () => {
+  const store = storeOf({ a: action("A"), b: action("B") });
+  store.values.set(ACTIONS_PREFERENCE, JSON.stringify(["a", "a", "b"]));
+  const read = readActions(store);
+  assert.deepEqual(
+    read.map(({ id }) => id),
+    ["a", "b"],
+  );
+  assert.equal(parseActions(read).length, 2);
+});
+
 test("actions reach a profile without any, and never overwrite a broken list", () => {
   const empty = storeOf({});
   empty.values.clear();

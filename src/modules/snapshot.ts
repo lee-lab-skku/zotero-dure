@@ -122,8 +122,19 @@ export class InvalidPolicy extends Error {}
  */
 export class StalePublication extends Error {}
 
-/** The policy selects nothing, so publishing would empty the snapshot. */
-export class EmptyPublication extends Error {}
+/**
+ * Publishing would empty the snapshot, because the policy is empty or
+ * because nothing that it selects can be published from this profile.
+ */
+export class EmptyPublication extends Error {
+  constructor(readonly reason: "policy" | "content") {
+    super(
+      reason === "policy"
+        ? "The publication policy is empty"
+        : "The publication policy selects nothing to publish",
+    );
+  }
+}
 
 /**
  * A prepared publication lacks an exact download that a selected add-on
@@ -369,7 +380,8 @@ export interface PreparedPublication {
   settingsRevision: number;
   /** The stored policy text that the capture used. */
   policyText: string;
-  emptyPolicy: boolean;
+  /** Why the publication would carry nothing, if it would. */
+  empty?: "policy" | "content";
   createdAt: string;
   content: Publication;
   preview: {
@@ -737,6 +749,13 @@ async function readCurrent(
   };
 }
 
+function isEmptyContent({ preferences, ...lists }: Publication) {
+  return (
+    !Object.keys(preferences).length &&
+    Object.values(lists).every((list) => !list.length)
+  );
+}
+
 async function prepare(): Promise<PreparedPublication> {
   const destinations = publishingDestinations();
   const group = requirePublishingGroup(true, destinations);
@@ -764,7 +783,11 @@ async function prepare(): Promise<PreparedPublication> {
     groupName: group.name,
     settingsRevision: activeSettingsRevision,
     policyText,
-    emptyPolicy: isEmptyPolicy(stored.policy),
+    empty: isEmptyPolicy(stored.policy)
+      ? "policy"
+      : isEmptyContent(captured.content)
+        ? "content"
+        : undefined,
     createdAt: new Date().toISOString(),
     ...captured,
     destinations: current.map(({ comparison, content }) => ({
@@ -932,10 +955,9 @@ async function pushRecorded(
 async function publish(
   prepared: PreparedPublication,
 ): Promise<PublicationResult> {
-  if (prepared.emptyPolicy)
-    throw new EmptyPublication("The publication policy is empty");
   if (prepared.blocked.length)
     throw new BlockedPublication(prepared.blocked.join("\n"));
+  if (prepared.empty) throw new EmptyPublication(prepared.empty);
   const destinations = publishingDestinations();
   const group = requirePublishingGroup(false, destinations);
   if (
@@ -1127,7 +1149,7 @@ export type RestoreStatus =
   | "missing-release"
   | "unchanged"
   | "restored"
-  /** Restored, and a data file or an action changed, which needs a restart. */
+  /** Restored, and a data file or an action changed since Zotero started. */
   | "restored-restart";
 
 async function restore(): Promise<RestoreStatus> {
@@ -1244,15 +1266,9 @@ async function loadRelease(): Promise<Snapshot | "missing-release"> {
   return readRelease(release, settings.url.url);
 }
 
-/**
- * Everything in the snapshot was applied except some add-ons. `status` is
- * what restoration would have returned without these failures.
- */
+/** Everything in the snapshot was applied except some add-ons. */
 export class IncompleteRestoration extends Error {
-  constructor(
-    readonly status: "restored" | "restored-restart",
-    readonly failures: AddonFailure[],
-  ) {
+  constructor(readonly failures: AddonFailure[]) {
     super(
       "Some add-ons could not be installed: " +
         failures
@@ -1268,10 +1284,10 @@ async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
   const repeated = addon.data.lastApplied === snapshot.fingerprint;
   const incomplete = repeated ? addon.data.incomplete : undefined;
   if (repeated && !incomplete) return "unchanged";
-  const status = incomplete?.status ?? (await applySettings(snapshot));
+  if (!incomplete) await applySettings(snapshot);
   // Self-update must be last: it can shut down this plugin's sandbox.
   const records = snapshot.addons
-    .filter(({ id }) => !incomplete || incomplete.addons.includes(id))
+    .filter(({ id }) => !incomplete || incomplete.includes(id))
     .sort(
       (a, b) =>
         Number(a.id === config.addonID) - Number(b.id === config.addonID),
@@ -1286,10 +1302,10 @@ async function apply(snapshot: Snapshot): Promise<RestoreStatus> {
   ensureAlive();
   addon.data.lastApplied = snapshot.fingerprint;
   addon.data.incomplete = failures.length
-    ? { status, addons: failures.map(({ id }) => id) }
+    ? failures.map(({ id }) => id)
     : undefined;
-  if (failures.length) throw new IncompleteRestoration(status, failures);
-  return status;
+  if (failures.length) throw new IncompleteRestoration(failures);
+  return addon.data.restartNeeded ? "restored-restart" : "restored";
 }
 
 /** Applies everything but the add-ons. */
@@ -1305,16 +1321,23 @@ async function applySettings(snapshot: Snapshot) {
   if (snapshot.actions.length) requireActionList();
   // Data files come first, so that a citation-key formula among the
   // preferences meets its lookup tables in place.
+  // Better BibTeX keeps a table it has read until Zotero restarts, and reads
+  // charmap.csv only at startup. Actions & Tags lists new actions in its
+  // menus and runs those for its startup event only after a restart. That
+  // stays true for the session, also when a later step or pass fails or finds
+  // nothing left to change.
   const changedFiles = await writeBetterBibtexFiles(
     snapshot.betterBibtexFiles,
     ensureAlive,
   );
+  if (changedFiles.length) addon.data.restartNeeded = true;
   for (const [key, value] of Object.entries(snapshot.preferences)) {
     ensureAlive();
     if (Zotero.Prefs.get(key, true) !== value)
       Zotero.Prefs.set(key, value, true);
   }
-  const actionsChanged = writeActions(snapshot.actions, ensureAlive);
+  if (writeActions(snapshot.actions, ensureAlive))
+    addon.data.restartNeeded = true;
   for (const style of snapshot.styles) {
     ensureAlive();
     await Zotero.Styles.install(
@@ -1331,13 +1354,6 @@ async function applySettings(snapshot: Snapshot) {
     );
   }
   if (translators.length) await Zotero.Translators.reinit();
-  ensureAlive();
-  // Better BibTeX keeps a table it has read until Zotero restarts, and reads
-  // charmap.csv only at startup. Actions & Tags lists new actions in its
-  // menus and runs those for its startup event only after a restart.
-  return changedFiles.length || actionsChanged
-    ? ("restored-restart" as const)
-    : ("restored" as const);
 }
 
 // The UI and public API share the same operation gate.

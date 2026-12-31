@@ -25,7 +25,8 @@ Other administrators use the shared settings like any member, so their right to 
   A stored policy that fails validation counts too, so an error never starts restoration.
 - **Other administrators** &mdash; A profile whose policy is empty restores like a member's.
   It cannot publish, because an empty snapshot would replace the group's settings.
-- **Return to restoring** &mdash; Saving a policy marks the group as [unconfirmed](#confirming-a-group).
+- **Return to restoring** &mdash; Saving a policy, or removing one, marks the group as [unconfirmed](#confirming-a-group).
+  The profile may have confirmed the group while its user was still a member.
   If the policy is emptied later, nothing is restored until the administrator reviews the changes and selects **Apply**.
 
 ## Preference protections
@@ -73,6 +74,7 @@ The Git steps apply only to builds with [Git delivery](git-delivery.md) and a se
    Warn and omit selected Better BibTeX files that fail the [payload checks](snapshot.md#payload-files) and selected add-ons that members could not install.
    Block publishing if an add-on needs an [exact download](#add-on-installation) and has none.
    Stop preparation if a payload file is not UTF-8 text, because the group bundle carries each file as text.
+   Block publishing if nothing was captured, even with a policy, because an empty snapshot would replace the group's settings.
 1. Compare the capture with the current snapshots for the preview.
    Say so when a current snapshot has the [previous format](snapshot.md#compatibility), because publishing then changes what members on older versions can read.
 1. After confirmation, check every destination against the preview.
@@ -180,6 +182,7 @@ Invalid data and mismatched payload checksums are errors.
 - **Repeats** &mdash; Skip a snapshot whose fingerprint matches the one already applied in this session.
   On either path, a restart applies it again and enforces the carried settings over the member's changes.
   If [add-ons failed](#add-on-installation), only those are tried again in the same session.
+  A profile that stops publishing forgets what it applied, because its settings may have changed since.
 
 ### Applying the payload
 
@@ -200,7 +203,7 @@ Create the member's `better-bibtex` folder if missing and check all targets befo
 Write each changed file to a temporary file and rename it over its target in that folder.
 Never delete or change other files there.
 
-When any file changes, return `restored-restart` to ask the member to restart Zotero.
+When any file changes, ask the member to [restart Zotero](#restart-notice).
 Better BibTeX caches a lookup table until Zotero restarts or `citekeyFormat` changes.
 It reads `charmap.csv` only at startup.
 
@@ -220,8 +223,14 @@ A snapshot therefore carries selected actions as [records of their own](snapshot
 - **Unreadable list** &mdash; Stop instead of writing a new list over one that cannot be read, and check this before the first write of a restoration.
   Extend the stored list as it is, since an entry that the plugin would not write may still name a member's action.
 - **Order** &mdash; Write each action before the list names it, and before [add-ons](#add-on-installation), so that a newly installed Actions & Tags finds them.
-- **Restart** &mdash; Return `restored-restart` when an action changed.
-  Actions & Tags lists new actions and runs startup actions only after a restart.
+- **Restart** &mdash; Ask for a [restart](#restart-notice) when an action changed.
+  Actions & Tags lists new actions and runs startup actions only after one.
+
+### Restart notice
+
+Remember in `restartNeeded` that a data file or an action changed, and show the notice with every later status of a restoration until Zotero restarts.
+A later pass finds those files and actions in place, so its own changes do not tell whether Zotero has loaded them.
+While the notice holds, a complete restoration returns `restored-restart`.
 
 ### Add-on installation
 
@@ -250,7 +259,7 @@ These rules apply to add-ons.
 - **Failure** &mdash; Go on with the other add-ons and then report every failure with the add-on's name or ID.
   One add-on without a compatible version or a working download must not keep members from getting the rest.
   Count the snapshot as applied, so that the next sync tries only the failed add-ons and leaves the settings alone.
-  Repeat the restart notice with the failures, because the files and actions that need it are already in place.
+  Include the [restart notice](#restart-notice), because the files and actions that need it are already in place.
 - **Self-update** &mdash; Install Zotero Dure itself last, because updating it can shut down the running plugin.
 - **Own version** &mdash; Block publishing while the policy selects Zotero Dure itself with automatic updates **Off**.
   Members held at that version could not read a later [snapshot format](snapshot.md#compatibility), nor get the version that reads it from such a snapshot.

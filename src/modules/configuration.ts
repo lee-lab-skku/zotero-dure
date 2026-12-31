@@ -30,6 +30,11 @@ export function isAdministrator(group = resolveGroup(false)): boolean {
  */
 export function isPublisher(group = resolveGroup(false)): boolean {
   if (!isAdministrator(group)) return false;
+  return hasPolicy();
+}
+
+/** Whether a policy is stored, counting one that fails validation. */
+function hasPolicy() {
   const stored = storedPolicy();
   return stored.state === "invalid" || !isEmptyPolicy(stored.policy);
 }
@@ -105,12 +110,16 @@ export function storedPolicy() {
 
 /**
  * Saves the policy. A profile that publishes has settings of its own to
- * keep, so if it later stops, it confirms the group before restoring.
+ * keep, so if it stops, it confirms the group before restoring. Removing a
+ * policy marks the group as well: the profile may have confirmed it while
+ * its user was a member, with the policy left from another group.
  */
 export function savePolicy(policy: Policy) {
+  const replaced = hasPolicy();
   setPref("policy", serializePolicy(policy));
   const group = positiveID(getPref("groupID"));
-  if (group && !isEmptyPolicy(policy)) setPref("unconfirmedGroupID", group);
+  if (group && (replaced || !isEmptyPolicy(policy)))
+    setPref("unconfirmedGroupID", group);
 }
 
 /**

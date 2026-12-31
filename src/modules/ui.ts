@@ -77,7 +77,7 @@ function errorMessage(error: unknown, publishing = false) {
   if (error instanceof ConfigurationChanged)
     return getString("settings-changed");
   if (error instanceof EmptyPublication)
-    return getString("publish-needs-policy");
+    return getString(`publish-needs-${error.reason}`);
   if (error instanceof IncompleteRestoration) {
     Zotero.logError(error);
     return [
@@ -86,9 +86,7 @@ function errorMessage(error: unknown, publishing = false) {
         getString("addon-failed", { name, problem: message }),
       ),
       getString("addon-retry"),
-      ...(error.status === "restored-restart"
-        ? [getString("restart-needed")]
-        : []),
+      ...(addon.data.restartNeeded ? [getString("restart-needed")] : []),
     ].join("\n");
   }
   if (error instanceof PendingSnapshot)
@@ -119,6 +117,8 @@ function errorMessage(error: unknown, publishing = false) {
 
 function restoreMessage(status: string) {
   const lines = [getString(`status-${status}` as "status-restored")];
+  if (status === "unchanged" && addon.data.restartNeeded)
+    lines.push(getString("restart-needed"));
   const git = addon.data.git;
   if (
     deliveryPath() === "git" &&
@@ -203,10 +203,10 @@ export async function runAction(action: Action) {
         const next = await preparePublication();
         setPublication({
           prepared: next,
-          message: next.emptyPolicy
-            ? getString("publish-needs-policy")
-            : next.blocked.length
-              ? getString("preview-blocked") + "\n" + next.blocked.join("\n")
+          message: next.blocked.length
+            ? getString("preview-blocked") + "\n" + next.blocked.join("\n")
+            : next.empty
+              ? getString(`publish-needs-${next.empty}`)
               : getString("preview-ready"),
         });
       } else if (action === "retry-push") {
