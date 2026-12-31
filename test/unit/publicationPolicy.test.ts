@@ -7,6 +7,7 @@ import {
   type SnapshotContent,
 } from "../../src/modules/restorationPreview";
 import {
+  addonNotShared,
   decideAddon,
   decidePreference,
   emptyPolicy,
@@ -854,4 +855,16 @@ test("a member's preview lists only what restoring would change", () => {
     }),
     true,
   );
+});
+
+test("sharing files or actions without the add-on that uses them is noted", () => {
+  const bbt = { id: "better-bibtex@iris-advies.com" };
+  const tags = { id: "zoterotag@euclpts.com" };
+  assert.equal(addonNotShared("actions", [{ id: "a" }], [bbt]), "Actions & Tags");
+  assert.equal(addonNotShared("actions", [{ id: "a" }], [bbt, tags]), undefined);
+  assert.equal(
+    addonNotShared("betterBibtexFiles", [{ name: "a.csv" }], [tags]),
+    "Better BibTeX",
+  );
+  assert.equal(addonNotShared("betterBibtexFiles", [], []), undefined);
 });

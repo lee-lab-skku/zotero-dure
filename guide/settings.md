@@ -113,6 +113,8 @@ These rules apply to an action that the policy shares.
 - **Removal** &mdash; Removing an action from the policy leaves members' copies in place.
 
 Members need the Actions & Tags add-on, which you can [share as well](#add-ons-styles-and-translators), and a restart to load changed actions.
+Sharing the actions does not depend on sharing the add-on, because members may install it themselves.
+The editor and the preview say so when you share actions without it, and the same goes for data files and Better BibTeX.
 Versions up to 0.2.1 could publish the actions' preferences through a preference rule.
 Such a rule no longer shares them, and the preview does not list them as removed, so add each action here.
 

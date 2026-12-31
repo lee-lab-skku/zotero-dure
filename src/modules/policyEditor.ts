@@ -17,6 +17,7 @@ import {
   type Protection,
 } from "./policy";
 import {
+  addonNotShared,
   checkBranch,
   checkFileName,
   checkID,
@@ -26,6 +27,7 @@ import {
   isEmptyPolicy,
   overlaps,
   protectionsWithin,
+  selectsAddon,
   validatePolicy,
   type BranchRule,
   type FileEntry,
@@ -715,6 +717,7 @@ function renderResources(kind: "styles" | "translators" | "actions") {
     note(
       text(`${kind}-description`),
     ),
+    ...(kind === "actions" ? sectionAddonNote(kind) : []),
     renderIDList(
       policy[kind],
       idOf,
@@ -748,6 +751,33 @@ function renderResources(kind: "styles" | "translators" | "actions") {
   );
 }
 
+/**
+ * A note that members may lack the add-on for the selected files or actions.
+ * `published` are the add-ons that the policy or a preview publishes.
+ */
+function addonNote(
+  kind: "betterBibtexFiles" | "actions",
+  selected: unknown[],
+  published: { id: string }[],
+) {
+  const name = addonNotShared(kind, selected, published);
+  return name
+    ? [element("p", { class: "addon-not-shared" }, text("addon-not-shared", { name }))]
+    : [];
+}
+
+/** The same for a section of the editor, once the add-ons are known. */
+function sectionAddonNote(kind: "betterBibtexFiles" | "actions") {
+  const { policy, installed } = editor!;
+  return installed
+    ? addonNote(
+        kind,
+        policy[kind],
+        installed.addons.filter(({ id }) => selectsAddon(policy, id)),
+      )
+    : [];
+}
+
 function renderBetterBibtexFiles() {
   const policy = editor!.policy;
   const found = editor!.installed?.betterBibtexFiles || [];
@@ -756,6 +786,7 @@ function renderBetterBibtexFiles() {
     { id: config.addonRef + "-policy-better-bibtex-files" },
     element("h3", {}, text("better-bibtex-files-heading")),
     note(text("better-bibtex-files-description")),
+    ...sectionAddonNote("betterBibtexFiles"),
     renderIDList(
       policy.betterBibtexFiles,
       nameOf,
@@ -974,6 +1005,11 @@ function renderPreview() {
       ),
     ]),
     element("h3", {}, text("preview-better-bibtex-files")),
+    ...addonNote(
+      "betterBibtexFiles",
+      betterBibtexFiles.published,
+      addons.published,
+    ),
     bulletList([
       ...betterBibtexFiles.published.map((entry) =>
         text("file-published", {
@@ -989,6 +1025,7 @@ function renderPreview() {
       ),
     ]),
     element("h3", {}, text("actions-heading")),
+    ...addonNote("actions", actions.published, addons.published),
     bulletList([
       ...actions.published.map((entry) => `${entry.title} (${entry.id})`),
       ...actions.missing.map((entry) =>

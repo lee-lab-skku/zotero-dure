@@ -208,6 +208,14 @@ describe("Better BibTeX data files", function () {
       );
       const section = byID(win, "policy-better-bibtex-files")!;
       assert.include(section.textContent, "lab-citekey-exceptions.csv");
+      // The policy shares the file without the add-on that reads it.
+      assert.include(
+        section.querySelector(".addon-not-shared")!.textContent,
+        "Better BibTeX is not among the published add-ons",
+      );
+      assert.isNull(
+        byID(win, "policy-actions")!.querySelector(".addon-not-shared"),
+      );
       assert.equal(
         (
           section.querySelector(

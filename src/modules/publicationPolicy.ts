@@ -353,6 +353,31 @@ export function selectsAddon(policy: Policy, id: string) {
   return decision === "listed" || decision === "not-excluded";
 }
 
+/** The add-ons that use the data files and the actions a policy shares. */
+const USED_BY = {
+  betterBibtexFiles: {
+    id: "better-bibtex@iris-advies.com",
+    name: "Better BibTeX",
+  },
+  actions: { id: "zoterotag@euclpts.com", name: "Actions & Tags" },
+};
+
+/**
+ * The name of the add-on that uses the selected files or actions, when it is
+ * not among the published add-ons. Members can install it themselves, so
+ * this is worth a note but no reason to refuse or hide the selection.
+ */
+export function addonNotShared(
+  kind: keyof typeof USED_BY,
+  selected: unknown[],
+  published: { id: string }[],
+): string | undefined {
+  const { id, name } = USED_BY[kind];
+  return selected.length && !published.some((addon) => addon.id === id)
+    ? name
+    : undefined;
+}
+
 /**
  * The more specific rules that take over part of a rule's branch, and the
  * listed keys that one of them decides instead, so the editor can show which
