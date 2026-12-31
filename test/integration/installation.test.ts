@@ -280,7 +280,7 @@ describe("native add-on installation", function () {
       };
       const updateURL = "https://example.invalid/update.json";
       const content = JSON.stringify([
-        { id: ID, autoUpdate: "default", updateURL },
+        { id: ID, name: "Shared fixture", autoUpdate: "default", updateURL },
         { id: config.addonID, autoUpdate: "on", updateURL },
       ]);
       const entry = bundle.files.find((file) => file.name === "addons.json")!;
@@ -298,7 +298,7 @@ describe("native add-on installation", function () {
       own.applyBackgroundUpdates = manager.AUTOUPDATE_DEFAULT;
       plugin.data.lastApplied = undefined;
       const first = await restore();
-      assert.include(first, ID);
+      assert.include(first, `Shared fixture (${ID})`);
       assert.isFalse(Zotero.Prefs.get(pref, true));
       const after = (await manager.getAddonByID(config.addonID))!;
       assert.equal(after.applyBackgroundUpdates, manager.AUTOUPDATE_ENABLE);

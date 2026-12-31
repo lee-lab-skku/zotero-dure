@@ -22,12 +22,16 @@ export interface AddonDownload {
   version: string;
   spec: string;
 }
+/** The add-on's name in the publisher's profile, only to show it. */
+interface Named {
+  name?: string;
+}
 /** Members install exactly this version, even over a newer one. */
-export interface PinnedAddon extends AddonDownload {
+export interface PinnedAddon extends AddonDownload, Named {
   autoUpdate: "off";
 }
 /** Members keep any version they have, and Zotero keeps it up to date. */
-export interface FollowingAddon {
+export interface FollowingAddon extends Named {
   id: string;
   autoUpdate: "default" | "on";
   updateURL: string;
@@ -58,15 +62,39 @@ export function secureURL(value: unknown): value is string {
   }
 }
 
+/**
+ * A name that a snapshot carries, unless it is unfit to show on one line.
+ * Nothing depends on it, so an unfit one is dropped instead of rejecting
+ * the snapshot.
+ */
+function displayName({ name }: Record<string, unknown>): Named {
+  return typeof name === "string" &&
+    name.trim() &&
+    name.length <= 100 &&
+    !/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/.test(name)
+    ? { name }
+    : {};
+}
+
 function parseAddon(entry: unknown): AddonRecord | undefined {
   if (!isRecord(entry) || typeof entry.id !== "string" || !entry.id) return;
   const { id, autoUpdate, version, spec, updateURL } = entry;
+  const named = displayName(entry);
   if (autoUpdate === "off") {
     if (typeof version === "string" && version && secureURL(spec))
-      return { id, autoUpdate, version, spec };
+      return { id, ...named, autoUpdate, version, spec };
   } else if (autoUpdate === "default" || autoUpdate === "on") {
-    if (secureURL(updateURL)) return { id, autoUpdate, updateURL };
+    if (secureURL(updateURL)) return { id, ...named, autoUpdate, updateURL };
   }
+}
+
+/**
+ * How to show an add-on that is not installed. The name comes from the
+ * snapshot, where anyone who can edit the group could have written it, so
+ * the ID always goes with it.
+ */
+export function describeMissing({ id, name }: AddonRecord) {
+  return name && name !== id ? `${name} (${id})` : id;
 }
 
 /**
@@ -157,6 +185,7 @@ export async function findNewestDownload(
 /** An add-on as the add-on manager returns it, as far as publishing reads it. */
 interface ManagedAddon {
   id: string;
+  name?: string;
   version: string;
   updateURL?: string | null;
   getResourceURI?: () => { spec: string };
@@ -299,6 +328,7 @@ export async function resolveAddons(
         ).version;
         addon.record = { id, autoUpdate: addon.autoUpdate, updateURL };
       }
+      Object.assign(addon.record, displayName(installed));
     } catch (error) {
       addon.problem = error instanceof Error ? error.message : String(error);
     }
@@ -341,7 +371,7 @@ export async function applyAddon(
 /** An add-on that restoration could not bring to its published state. */
 export interface AddonFailure {
   id: string;
-  /** The installed add-on's name, or the ID of a missing one. */
+  /** The installed add-on's name, or that of a missing one with its ID. */
   name: string;
   error: Error;
 }
@@ -367,7 +397,7 @@ export async function applyAddons(
       const current = await manager.getAddonByID(record.id);
       failures.push({
         id: record.id,
-        name: current?.name || record.id,
+        name: current?.name || describeMissing(record),
         error: error instanceof Error ? error : new Error(String(error)),
       });
     }

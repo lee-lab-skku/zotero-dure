@@ -197,6 +197,7 @@ export function previewBetterBibtexFiles(
   return preview;
 }
 
+/** Whether members would get the same. A name changes only what they see. */
 function sameAddon(a: AddonRecord, b: AddonRecord) {
   if (a.autoUpdate === "off")
     return (

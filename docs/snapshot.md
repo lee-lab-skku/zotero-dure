@@ -77,6 +77,11 @@ URLs must use HTTPS without credentials.
 
 Members set Zotero's automatic update setting for the add-on to the same value.
 
+A record can also carry the add-on's `name` in the publisher's profile, of at most 100 characters without control characters.
+Members see it, together with the ID, for an add-on that they do not have.
+Nothing else depends on it, so restoration ignores a missing or unfit name.
+Versions that do not know the field ignore it too, which is why it needed no new format number.
+
 ## Action records
 
 Each record in `actions.json` has the `id` under which Actions & Tags stores the action and the `action` object itself.

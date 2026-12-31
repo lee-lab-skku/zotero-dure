@@ -1,6 +1,10 @@
 import type { PreferenceValue } from "./policy";
 import { actionTitle, changedActions, type ActionRecord } from "./actions";
-import type { AutoUpdate, InstalledAddon } from "./addons";
+import {
+  describeMissing,
+  type AutoUpdate,
+  type InstalledAddon,
+} from "./addons";
 import { sameBytes, type PublicationContent } from "./preview";
 
 /*
@@ -82,7 +86,7 @@ export function compareWithProfile(
     const current = profile.addons.find((addon) => addon.id === record.id);
     const change: AddonChange = {
       id: record.id,
-      name: current?.name || record.id,
+      name: current?.name || describeMissing(record),
       before: current?.version,
     };
     const exact = record.autoUpdate === "off" ? record.version : undefined;

@@ -754,7 +754,7 @@ test("a member's preview lists only what restoring would change", () => {
       pinned("older", "2"),
       pinned("newer", "2"),
       pinned("same", "2"),
-      following("follow-absent"),
+      { ...following("follow-absent"), name: "Shared add-on" },
       following("follow-present"),
       following("follow-setting", "on"),
     ],
@@ -815,11 +815,15 @@ test("a member's preview lists only what restoring would change", () => {
     ]),
     [
       ["absent", "install", "2", "off"],
-      ["follow-absent", "install", undefined, undefined],
       ["follow-setting", undefined, undefined, "on"],
       ["newer", "downgrade", "2", undefined],
       ["older", "upgrade", "2", "off"],
+      ["follow-absent", "install", undefined, undefined],
     ],
+  );
+  assert.deepEqual(
+    changes.addons.filter(({ action }) => action === "install").map(({ name }) => name),
+    ["absent", "Shared add-on (follow-absent)"],
   );
   assert.deepEqual(changes.styles, {
     added: [],

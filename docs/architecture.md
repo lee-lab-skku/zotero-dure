@@ -167,6 +167,7 @@ Anyone who [restores](#publishing-profiles) sees what a snapshot would change be
 - **Preview** &mdash; Read and validate the snapshot as restoration does, then compare it with the profile without changing anything.
   Leave out what already matches.
   The preview names the newest version of a missing add-on only as such, because finding it needs another request.
+  Show a missing add-on's ID beside the name that the snapshot carries, because anyone who can edit the group could have written that name.
 
 ### Selecting and validating a snapshot
 

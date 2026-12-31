@@ -302,6 +302,12 @@ test("validates add-on records and rejects duplicate IDs", () => {
     parseAddons([pinned, following, { ...following, id: "c", autoUpdate: "on" }]),
     [pinned, following, { ...following, id: "c", autoUpdate: "on" }],
   );
+  // A name is carried for display, and one unfit to show is dropped.
+  assert.deepEqual(parseAddons([{ ...following, name: "Add-on" }]), [
+    { ...following, name: "Add-on" },
+  ]);
+  for (const name of ["", "  ", 1, null, "a\nb", "a\u202eb", "x".repeat(101)])
+    assert.deepEqual(parseAddons([{ ...following, name }]), [following]);
   assert.throws(() => parseAddons([pinned, pinned]));
   assert.throws(() => parseAddons([pinned, { ...following, id: pinned.id }]));
   for (const invalid of [
@@ -490,6 +496,13 @@ test("a failed add-on is reported by name and does not keep the others from bein
       ["pinned", "Pinned add-on", "no download"],
     ],
   );
+  const [named] = await applyAddons(
+    [{ ...record("missing"), name: "Shared add-on" }],
+    () => true,
+    manager,
+    findNewest,
+  );
+  assert.equal(named.name, "Shared add-on (missing)");
   assert.equal(addons.present.applyBackgroundUpdates, 1);
 
   // A stop during an add-on is no failure of it, and nothing follows.
@@ -567,16 +580,23 @@ test("capture makes records by update setting and looks up only selected add-ons
   // A newer version in the manifest does not drop a following add-on.
   assert.deepEqual(records.default, {
     id: "default",
+    name: "default",
     autoUpdate: "default",
     updateURL,
   });
-  assert.deepEqual(records.on, { id: "on", autoUpdate: "on", updateURL });
+  assert.deepEqual(records.on, {
+    id: "on",
+    name: "on",
+    autoUpdate: "on",
+    updateURL,
+  });
   assert.equal(resolved.find((entry) => entry.id === "on")!.newest, "4");
   assert.deepEqual(records.listed, {
     ...earlier("listed"),
+    name: "listed",
     spec: "https://example.org/listed-3.xpi",
   });
-  assert.deepEqual(records.earlier, earlier("earlier"));
+  assert.deepEqual(records.earlier, { ...earlier("earlier"), name: "earlier" });
   const problems = Object.fromEntries(
     resolved.map((entry) => [entry.id, entry.problem]),
   );
