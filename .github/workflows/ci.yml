@@ -83,5 +83,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" zotero-dure.xpi update.json \
+          case "$GITHUB_REF_NAME" in
+            *-*) set -- zotero-dure.xpi --prerelease ;;
+            *) set -- zotero-dure.xpi update.json ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" "$@" \
             --verify-tag --draft --title "Zotero Dure $GITHUB_REF_NAME" --notes ""

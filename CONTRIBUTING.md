@@ -91,6 +91,19 @@ Follow these steps to prepare a release.
    Only the integration harness enables Git delivery.
 1. Push a tag matching `v` followed by the package version.
    CI repeats the checks and stages the checked XPI and `update.json` in a draft GitHub release.
+   For a [pre-release](#pre-releases-and-development-builds) it stages only the XPI.
    The release job requires a public repository and successful checks.
-1. Review the draft and its assets, then publish it as the latest release.
-   Verify that both downloads work without authentication.
+1. Review the draft and its assets, then publish it as the latest release, or as a pre-release if CI marked it as one.
+   Verify that the downloads work without authentication.
+1. Set `package.json` to the next [development version](#pre-releases-and-development-builds) and commit it.
+
+## Pre-releases and development builds
+
+A version with a suffix, such as `1.2.0-beta.1`, sorts before `1.2.0`, and Zotero replaces it once a later full release is out.
+
+- **Pre-releases** &mdash; Tag them like any version.
+  Zotero offers nobody a pre-release, because installed copies read `update.json` from the latest full release.
+  Testers install its XPI by hand, also from one pre-release to the next.
+  Never mark one as the latest release, because Zotero would then find no `update.json`.
+- **Development builds** &mdash; Between releases, `main` carries a version such as `1.2.0-dev.0`.
+  A build from it can then be told apart from the last release, whose snapshots it may not match.

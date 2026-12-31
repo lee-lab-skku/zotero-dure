@@ -1,4 +1,9 @@
-"""Check the two public release assets without contacting GitHub."""
+"""Check the public release assets without contacting GitHub.
+
+A stable version has two, the XPI and update.json. A pre-release has only the
+XPI: installed copies read update.json from the latest stable release, so one
+in a pre-release would have no reader.
+"""
 
 import hashlib
 import json
@@ -15,7 +20,10 @@ def require(condition, message):
 
 package = json.loads(Path("package.json").read_bytes())
 version = package["version"]
-require(re.fullmatch(r"(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}", version), "Expected a stable package version")
+number = r"(0|[1-9]\d*)"
+parts = re.fullmatch(rf"{number}(\.{number}){{2}}(-[a-z]+\.{number})?", version)
+require(parts, "Expected a version such as 1.2.3 or 1.2.3-beta.1")
+prerelease = "-" in version
 tag = f"v{version}"
 if os.environ.get("GITHUB_REF_TYPE") == "tag":
     require(os.environ["GITHUB_REF_NAME"] == tag, f"Expected release tag {tag}")
@@ -36,6 +44,11 @@ with ZipFile(xpi) as archive:
         "update_url": f"{releases}/latest/download/update.json",
         **compatibility,
     }, "Wrong XPI identity, update URL or Zotero versions")
+
+if prerelease:
+    require(not (build / "update.json").exists(), "A pre-release must not have update.json")
+    print(f"Verified {xpi.name} for the pre-release {tag}")
+    raise SystemExit
 
 update = json.loads((build / "update.json").read_bytes())
 expected = {
