@@ -38,8 +38,14 @@ import {
   PolicyError,
 } from "./publicationPolicy";
 import { isUnchanged } from "./preview";
-import { requestRestoration, runAction, setPublication } from "./ui";
-import type { DestinationComparison } from "./snapshot";
+import {
+  describeVersions,
+  requestRestoration,
+  runAction,
+  setPublication,
+} from "./ui";
+import type { ZoteroVersions } from "./zoteroVersions";
+import { runsOutside, type DestinationComparison } from "./snapshot";
 
 /*
  * The administrator's policy editor and publication preview in the settings
@@ -819,6 +825,65 @@ function renderBetterBibtexFiles() {
   );
 }
 
+// Zotero versions -------------------------------------------------------
+
+/** A note when this profile's own Zotero is outside the chosen versions. */
+function ownVersionNote(versions?: ZoteroVersions) {
+  return versions && runsOutside(versions)
+    ? [
+        element(
+          "p",
+          { class: "own-version-outside" },
+          text("own-version-outside", { version: Zotero.version }),
+        ),
+      ]
+    : [];
+}
+
+function renderZoteroVersions() {
+  const versions = editor!.policy.zoteroVersions;
+  const slot = errorSlot();
+  // Both bounds are saved together, so that moving the range never has to
+  // pass through one whose bounds are out of order.
+  const save = () =>
+    edit((draft) => {
+      const [min, max] = [minimum.value.trim(), maximum.value.trim()];
+      if (min || max)
+        draft.zoteroVersions = {
+          ...(min ? { min } : {}),
+          ...(max ? { max } : {}),
+        };
+      else delete draft.zoteroVersions;
+    }, slot);
+  const minimum = textInput(
+    versions?.min ?? "",
+    text("versions-min-placeholder"),
+    save,
+    { id: config.addonRef + "-min-version" },
+  );
+  const maximum = textInput(
+    versions?.max ?? "",
+    text("versions-max-placeholder"),
+    save,
+    { id: config.addonRef + "-max-version" },
+  );
+  return element(
+    "section",
+    { id: config.addonRef + "-policy-zotero-versions" },
+    element("h3", {}, text("versions-heading")),
+    note(text("versions-description")),
+    element(
+      "div",
+      { style: "display: flex; gap: 0.5em; align-items: center" },
+      minimum,
+      "–",
+      maximum,
+    ),
+    slot,
+    ...ownVersionNote(versions),
+  );
+}
+
 // Preview and comparison -----------------------------------------------
 
 function table(headers: string[], rows: Child[][]) {
@@ -881,6 +946,7 @@ function renderPreview() {
     betterBibtexFiles,
     actions,
   } = prepared.preview;
+  const versions = prepared.content.zoteroVersions;
   if (prepared.empty)
     container.append(
       element(
@@ -1032,6 +1098,11 @@ function renderPreview() {
         text("resource-missing", { id: entry.id }),
       ),
     ]),
+    element("h3", {}, text("versions-heading")),
+    versions
+      ? element("p", {}, describeVersions(versions))
+      : note(text("none")),
+    ...ownVersionNote(versions),
   );
 
   const comparisons = element("div", { id: config.addonRef + "-comparison" });
@@ -1139,10 +1210,27 @@ function renderComparison(
           ),
         ],
       ),
-    ];
+      diff.zoteroVersions && describeVersionChange(diff.zoteroVersions),
+    ].filter(Boolean);
     comparison.append(bulletList(changes));
   }
   return comparison;
+}
+
+function describeVersionChange({
+  before,
+  after,
+}: NonNullable<DestinationComparison["diff"]["zoteroVersions"]>) {
+  if (!after)
+    return text("change-versions-removed", {
+      before: describeVersions(before!),
+    });
+  return before
+    ? text("change-versions-changed", {
+        before: describeVersions(before),
+        after: describeVersions(after),
+      })
+    : text("change-versions-added", { after: describeVersions(after) });
 }
 
 function renderPublication() {
@@ -1215,6 +1303,7 @@ function render() {
     renderResources("translators"),
     renderBetterBibtexFiles(),
     renderResources("actions"),
+    renderZoteroVersions(),
     element(
       "section",
       {},

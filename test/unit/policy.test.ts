@@ -168,6 +168,13 @@ test("manifest rejects missing JSON files, unsupported formats, collisions and t
     ],
   };
   assert.deepEqual(parseManifest(base), base);
+  // Zotero versions are kept, and unfit ones reject the release.
+  const limited = { ...base, zoteroVersions: { max: "10.*" } };
+  assert.deepEqual(parseManifest(limited), limited);
+  assert.throws(
+    () => parseManifest({ ...base, zoteroVersions: { max: "latest" } }),
+    /Invalid Zotero versions/,
+  );
   // The previous format is read as well, without the file it never had.
   const previous = { ...base, format: PREVIOUS_RELEASE_FORMAT };
   assert.deepEqual(parseManifest(previous), previous);

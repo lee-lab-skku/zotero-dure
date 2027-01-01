@@ -15,6 +15,7 @@ import {
   type Policy,
   type PreferenceDecision,
 } from "./publicationPolicy";
+import { sameVersions, type ZoteroVersions } from "./zoteroVersions";
 
 /*
  * Pure computations behind the administrator's publication preview and the
@@ -214,6 +215,7 @@ export interface PublicationContent {
   translators: { id: string; data: Uint8Array }[];
   betterBibtexFiles: { name: string; data: Uint8Array }[];
   actions: ActionRecord[];
+  zoteroVersions?: ZoteroVersions;
 }
 
 export interface ResourceDiff {
@@ -238,6 +240,8 @@ export interface PublicationDiff {
   betterBibtexFiles: ResourceDiff;
   /** Actions & Tags actions by ID. */
   actions: ResourceDiff;
+  /** The Zotero versions on both sides, when they differ. */
+  zoteroVersions?: { before?: ZoteroVersions; after?: ZoteroVersions };
 }
 
 export function sameBytes(a: Uint8Array, b: Uint8Array) {
@@ -273,7 +277,7 @@ export function diffPublications(
   previous: PublicationContent | undefined,
   next: PublicationContent,
 ): PublicationDiff {
-  const before = previous || {
+  const before: PublicationContent = previous || {
     preferences: {},
     addons: [],
     styles: [],
@@ -333,6 +337,14 @@ export function diffPublications(
       before.actions.map(actionResource),
       next.actions.map(actionResource),
     ),
+    ...(sameVersions(before.zoteroVersions, next.zoteroVersions)
+      ? {}
+      : {
+          zoteroVersions: {
+            before: before.zoteroVersions,
+            after: next.zoteroVersions,
+          },
+        }),
   };
 }
 
@@ -345,6 +357,7 @@ function actionResource({ id, action }: ActionRecord) {
 }
 
 export function isUnchanged(diff: PublicationDiff) {
+  if (diff.zoteroVersions) return false;
   return [
     diff.preferences,
     diff.addons,

@@ -6,11 +6,17 @@ import {
   type Protection,
 } from "./policy";
 import { isBetterBibtexFileName } from "./betterBibtex";
+import {
+  inOrder,
+  isMaxVersion,
+  isMinVersion,
+  type ZoteroVersions,
+} from "./zoteroVersions";
 
 /*
  * The administrator's publication policy: which preferences, add-ons, styles,
  * translators, Better BibTeX data files, and Actions & Tags actions a snapshot
- * captures. It is stored
+ * captures, and the Zotero versions that members should run. It is stored
  * in the administrator's profile and is not part of any snapshot; members
  * apply what a snapshot carries, minus the fixed protections in policy.ts.
  */
@@ -51,6 +57,8 @@ export interface Policy {
   betterBibtexFiles: FileEntry[];
   /** Actions & Tags actions by ID. */
   actions: IDEntry[];
+  /** The Zotero versions outside which members get only a warning. */
+  zoteroVersions?: ZoteroVersions;
 }
 
 export function emptyPolicy(): Policy {
@@ -65,17 +73,22 @@ export function emptyPolicy(): Policy {
   };
 }
 
-/** Whether a policy selects nothing in any category. */
-export function isEmptyPolicy(policy: Policy) {
+/** Whether a policy selects settings or files in any category. */
+export function selectsContent(policy: Policy) {
   return (
-    !policy.preferences.length &&
-    policy.addons.mode === "include" &&
-    !policy.addons.ids.length &&
-    !policy.styles.length &&
-    !policy.translators.length &&
-    !policy.betterBibtexFiles.length &&
-    !policy.actions.length
+    policy.preferences.length > 0 ||
+    policy.addons.mode === "exclude" ||
+    policy.addons.ids.length > 0 ||
+    policy.styles.length > 0 ||
+    policy.translators.length > 0 ||
+    policy.betterBibtexFiles.length > 0 ||
+    policy.actions.length > 0
   );
+}
+
+/** Whether a policy leaves nothing at all for a snapshot to carry. */
+export function isEmptyPolicy(policy: Policy) {
+  return !selectsContent(policy) && !policy.zoteroVersions;
 }
 
 export class PolicyError extends Error {
@@ -184,16 +197,16 @@ function ids(value: unknown, path: string): IDEntry[] {
  * Validates a policy strictly and returns a normalized copy. Unknown fields,
  * modes, and types are rejected rather than ignored, so that a policy that
  * does not mean what it says never reaches publishing. Only
- * `betterBibtexFiles` and `actions` may be absent, meaning that nothing of
- * their kind is selected, because policies were stored before they existed;
- * the copy always has them.
+ * `betterBibtexFiles`, `actions` and `zoteroVersions` may be absent, because
+ * policies were stored before they existed. The copy always has the first
+ * two, whose absence means that nothing of their kind is selected.
  */
 export function validatePolicy(value: unknown): Policy {
   const top = fields(
     value,
     "policy",
     ["format", "preferences", "addons", "styles", "translators"],
-    ["betterBibtexFiles", "actions"],
+    ["betterBibtexFiles", "actions", "zoteroVersions"],
   );
   if (top.format !== POLICY_FORMAT)
     throw new PolicyError(
@@ -239,6 +252,29 @@ export function validatePolicy(value: unknown): Policy {
     translators: ids(top.translators, "translators"),
     betterBibtexFiles: files(top.betterBibtexFiles ?? [], "betterBibtexFiles"),
     actions: ids(top.actions ?? [], "actions"),
+    ...("zoteroVersions" in top
+      ? { zoteroVersions: zoteroVersions(top.zoteroVersions) }
+      : {}),
+  };
+}
+
+function zoteroVersions(value: unknown): ZoteroVersions {
+  const at = "zoteroVersions";
+  const { min, max } = fields(value, at, [], ["min", "max"]);
+  if (min === undefined && max === undefined)
+    throw new PolicyError(at, "must set min, max, or both");
+  if (min !== undefined && !isMinVersion(min))
+    throw new PolicyError(at + ".min", 'must be a version such as "10.0"');
+  if (max !== undefined && !isMaxVersion(max))
+    throw new PolicyError(
+      at + ".max",
+      'must be a version such as "10.0.12" or "10.*"',
+    );
+  if (min !== undefined && max !== undefined && !inOrder(min, max))
+    throw new PolicyError(at, "min must not be later than max");
+  return {
+    ...(min === undefined ? {} : { min }),
+    ...(max === undefined ? {} : { max }),
   };
 }
 

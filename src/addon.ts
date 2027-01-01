@@ -10,6 +10,7 @@ import {
   type RestorationPreview,
 } from "./modules/snapshot";
 import type { Detection, GitError } from "./modules/git";
+import type { ZoteroVersions } from "./modules/zoteroVersions";
 import { config } from "../package.json";
 import hooks from "./hooks";
 import { createZToolkit } from "./utils/ztoolkit";
@@ -32,6 +33,10 @@ export default class Addon {
     incomplete: undefined as string[] | undefined,
     // Whether a restored data file or action waits for Zotero to restart.
     restartNeeded: false,
+    // The Zotero versions that the snapshot read last asks for, and the
+    // warning about them that this session has already shown.
+    zoteroVersions: undefined as ZoteroVersions | undefined,
+    versionWarningShown: undefined as string | undefined,
     status: "",
     // The administrator's latest preview, awaiting confirmation, and the
     // last publishing message.

@@ -116,6 +116,25 @@ test("a bundle carries each payload file as text with its digest", () => {
   );
 });
 
+test("a bundle carries the Zotero versions beside its files", () => {
+  const versions = { min: "10.0", max: "10.*" };
+  const encoded = encodeBundle(PAYLOAD, CREATED, sha256, versions);
+  const parsed = JSON.parse(new TextDecoder().decode(encoded));
+  assert.deepEqual(parsed.zoteroVersions, versions);
+  // Plugins that do not know the field read the same format and files.
+  assert.equal(parsed.format, GROUP_FORMAT);
+  assert.equal(parsed.files.length, PAYLOAD.length);
+  assert.deepEqual(decodeBundle(encoded, sha256).zoteroVersions, versions);
+  const without = encodeBundle(PAYLOAD, CREATED, sha256);
+  assert.equal("zoteroVersions" in JSON.parse(new TextDecoder().decode(without)), false);
+  // Ignoring an unfit value could apply the snapshot where it must not be.
+  parsed.zoteroVersions = { min: "latest" };
+  assert.throws(
+    () => decodeBundle(bytes(JSON.stringify(parsed)), sha256),
+    /Invalid Zotero versions/,
+  );
+});
+
 test("publishing refuses payload files that are not UTF-8 text", () => {
   assert.throws(
     () =>

@@ -75,6 +75,7 @@ The Git steps apply only to builds with [Git delivery](git-delivery.md) and a se
    Block publishing if an add-on needs an [exact download](#add-on-installation) and has none.
    Stop preparation if a payload file is not UTF-8 text, because the group bundle carries each file as text.
    Block publishing if nothing was captured, even with a policy, because an empty snapshot would replace the group's settings.
+   A policy that holds only [Zotero versions](#zotero-versions) is the exception, because nothing it selects is missing.
 1. Compare the capture with the current snapshots for the preview.
    Say so when a current snapshot has the [previous format](snapshot.md#compatibility), because publishing then changes what members on older versions can read.
 1. After confirmation, check every destination against the preview.
@@ -226,6 +227,24 @@ A snapshot therefore carries selected actions as [records of their own](snapshot
 - **Order** &mdash; Write each action before the list names it, and before [add-ons](#add-on-installation), so that a newly installed Actions & Tags finds them.
 - **Restart** &mdash; Ask for a [restart](#restart-notice) when an action changed.
   Actions & Tags lists new actions and runs startup actions only after one.
+
+### Zotero versions
+
+Which Zotero versions members run is a policy of the group.
+Much of what a group works with depends on the version, such as the add-ons it uses and the citation keys it generates.
+Rather than settle each difference on its own, a group can require one range of versions of everyone.
+An administrator sets the range in the policy, and the snapshot [carries it](snapshot.md#zotero-versions) to members.
+
+- **No enforcement** &mdash; The range says what members should run, but a plugin cannot change which Zotero is installed.
+  The warning therefore asks the member to do it.
+- **Outside the range** &mdash; Show the warning and apply nothing from the snapshot until Zotero starts in a version inside the range.
+  Leave what was applied earlier, because the plugin does not know what was there before.
+- **Notification** &mdash; Show the warning once in a session in a passing notification too, because members rarely open the settings.
+  Before the group is [confirmed](#confirming-a-group), show it only in the status, beside the preview of the changes.
+- **Comparison** &mdash; Compare with `Services.vc`, as Zotero does for add-ons, so that `10.*` covers every 10.x version.
+- **Publishing** &mdash; Note in the editor and the preview when the administrator's own Zotero is outside the range, without blocking.
+- **Own limit** &mdash; Zotero turns the plugin off in versions outside the plugin's own range in `addon/manifest.json`.
+  Nothing is applied there either, but the member sees no warning.
 
 ### Restart notice
 

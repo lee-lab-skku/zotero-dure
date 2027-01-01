@@ -89,6 +89,18 @@ The object needs integers in `event` and `operation`, a string in `data` and a b
 Publishing leaves out `shortcut`, and restoration [ignores](architecture.md#actions--tags-actions) one that is present after checking that it is a string.
 Other fields, such as `name` and `showInMenu`, pass through unchanged.
 
+## Zotero versions
+
+The group bundle and the Git manifest can carry `zoteroVersions`, the Zotero versions that the group's policy asks members to run.
+It is an object with `min`, `max` or both, in the form that the [policy](policy.md#validation) requires.
+Members whose Zotero is outside these inclusive bounds get a [warning](architecture.md#zotero-versions) instead of the snapshot.
+
+The field is not a payload file, so the payload and its checks stay the same.
+Restoration rejects a snapshot with an unfit value, because ignoring it could apply the snapshot in a version that it excludes.
+
+Plugins up to 1.0.0-beta.1 do not know the field and apply the snapshot in any Zotero version that they run in.
+They still read everything else, so the field needed no new format number.
+
 ## Group snapshot item
 
 Members count every regular item outside the trash with the snapshot title or a marker line.
@@ -132,13 +144,14 @@ Changing them would make existing snapshots unreadable.
 }
 ```
 
-The bundle must contain these fields.
+The bundle has these fields.
 
 | Field | Value |
 | --- | --- |
 | `format` | The number `4`, or `3` in a snapshot of the previous format |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256, content }` entry per [payload file](#payload-files), including `preferences.json` and `addons.json` |
+| `zoteroVersions` | Optional [Zotero versions](#zotero-versions) |
 
 Each `content` holds the file's text.
 Its `sha256` is the lowercase hexadecimal SHA-256 of the UTF-8 bytes.
@@ -169,6 +182,7 @@ Each Git release includes `manifest.json` alongside the payload files.
 | `format` | The number `3`, or `2` in a release of the previous format |
 | `createdAt` | A date string that parses |
 | `files` | Array with one `{ name, sha256 }` entry per other file, including `preferences.json` and `addons.json` |
+| `zoteroVersions` | Optional [Zotero versions](#zotero-versions) |
 
 Each `sha256` is the lowercase hexadecimal SHA-256 of the corresponding file.
 Restoration requires an exact match between the files and the list and checks every digest.

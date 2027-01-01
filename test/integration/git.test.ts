@@ -74,6 +74,7 @@ const POLICY = JSON.stringify({
   styles: [],
   translators: [],
 });
+const VERSIONS = { min: "1.0", max: "2.*" };
 const IDENTITY = [
   "-c",
   "user.name=Test",
@@ -317,6 +318,43 @@ describe("Git delivery path", function () {
     );
     assert.equal(getPref("gitPending"), "");
     latest = tag4;
+  });
+
+  it("carries the policy's Zotero versions in the manifest and restores nothing outside them", async function () {
+    setPref(
+      "policy",
+      JSON.stringify({ ...JSON.parse(POLICY), zoteroVersions: VERSIONS }),
+    );
+    try {
+      const prepared = await plugin().api.preparePublication();
+      assert.deepEqual(prepared.destinations[0].diff.zoteroVersions, {
+        before: undefined,
+        after: VERSIONS,
+      });
+      latest = (await plugin().api.publishSnapshot(prepared)).git!.tag;
+      assert.deepEqual(
+        JSON.parse(await remoteText("show", "main:snapshot/manifest.json"))
+          .zoteroVersions,
+        VERSIONS,
+      );
+      // The published release now has them, so nothing is left to publish.
+      const again = await plugin().api.preparePublication();
+      assert.isUndefined(again.destinations[0].diff.zoteroVersions);
+
+      await setRole("member");
+      setPref("deliveryPath", "git");
+      Zotero.Prefs.set(PREF, true, true);
+      plugin().data.lastApplied = undefined;
+      assert.equal(await plugin().api.restoreSnapshot(), "outside-versions");
+      assert.isTrue(Zotero.Prefs.get(PREF, true));
+    } finally {
+      await setRole("owner");
+      setPref("deliveryPath", "group");
+      setPref("policy", POLICY);
+      Zotero.Prefs.set(PREF, false, true);
+    }
+    // Without the versions, the next release applies again.
+    latest = (await publish()).git!.tag;
   });
 
   it("restores the highest release for members and ignores other tags", async function () {

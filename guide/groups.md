@@ -36,6 +36,7 @@ Use the status to decide what to do next.
 | More than one snapshot | Ask an administrator to resolve the extra items before restoration can continue |
 | The snapshot needs a newer Zotero Dure | Update the plugin in Zotero's plugin list, or wait for Zotero to update it; nothing is restored until then |
 | The snapshot item cannot be read | Restoration stops until the item can be read, so report the error to an administrator |
+| This computer runs a Zotero version outside the group's policy | Install one of the versions that the warning names; nothing new is applied until then |
 | Restored except for some add-ons | Everything else is in place, and the add-ons listed are tried again after the next sync; report a problem that persists to an administrator |
 
 The item can sync before its attachment.

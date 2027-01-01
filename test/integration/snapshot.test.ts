@@ -1051,6 +1051,129 @@ describe("plugin lifecycle and snapshots", function () {
     }
   });
 
+  it("applies nothing outside the policy's Zotero versions and warns instead", async function () {
+    const status = () => plugin().data.status;
+    const [major] = Zotero.version.split(".");
+    const inside = { min: major + ".0", max: major + ".*" };
+    const outside = { min: "1.0", max: "2.*" };
+    const change = (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event("change"));
+    };
+    const stored = () =>
+      JSON.parse(String(Zotero.Prefs.get(POLICY_PREF, true))).zoteroVersions;
+    const syncFinished = async () => {
+      await Zotero.Notifier.trigger(
+        "finish" as _ZoteroTypes.Notifier.Event,
+        "sync",
+        [],
+      );
+      await plugin().data.operation;
+    };
+    const shown = plugin().data.versionWarningShown;
+    const unconfirmed = config.prefsPrefix + ".unconfirmedGroupID";
+    const role = group.isAdmin ? "owner" : "member";
+    await setRole(group, "owner");
+    Zotero.Prefs.set(pref, false, true);
+    const win = await openSettings();
+    try {
+      const input = (id: string) => byID<HTMLInputElement>(win, id)!;
+      await waitFor(() => !!input("min-version"), "editor shown");
+      change(input("min-version"), inside.min);
+      change(input("max-version"), inside.max);
+      assert.deepEqual(stored(), inside);
+      const section = () => byID(win, "policy-zotero-versions")!;
+      assert.isNull(section().querySelector(".own-version-outside"));
+
+      // Out of order, nothing is saved, and the entry stays for the other bound.
+      change(input("min-version"), String(Number(major) + 1));
+      assert.include(section().textContent!, "must not be later than max");
+      assert.deepEqual(stored(), inside);
+      change(input("min-version"), outside.min);
+      change(input("max-version"), outside.max);
+      assert.deepEqual(stored(), outside);
+      assert.include(section().textContent!, "outside these versions");
+
+      // The administrator's own version is worth a note, not a refusal.
+      byID(win, "preview-button")!.click();
+      await waitFor(
+        () => !!plugin().data.publication.prepared,
+        "preview ready",
+      );
+      await plugin().data.operation;
+      assert.include(byID(win, "preview")!.textContent!, "1.0 to 2.*");
+      assert.include(
+        byID(win, "comparison")!.textContent!,
+        "Added Zotero versions",
+      );
+      byID(win, "confirm-publish")!.click();
+      await waitFor(
+        () =>
+          !!plugin().data.publication.message?.includes("Snapshot published"),
+        "published",
+      );
+      await plugin().data.operation;
+      const [item] = await plugin().api.findSnapshots(group.libraryID);
+      const { bundle } = await bundleOf(item);
+      assert.deepEqual(
+        (bundle as Bundle & { zoteroVersions: unknown }).zoteroVersions,
+        outside,
+      );
+
+      // A member gets the warning instead of the settings.
+      await setRole(group, "member");
+      Zotero.Prefs.set(unconfirmed, 0, true);
+      plugin().data.lastApplied = undefined;
+      plugin().data.versionWarningShown = undefined;
+      Zotero.Prefs.set(pref, true, true);
+      byID<HTMLButtonElement>(win, "retry")!.click();
+      await waitFor(
+        () => status().includes(`This computer runs Zotero ${Zotero.version}`),
+        "warning",
+      );
+      assert.include(status(), "1.0 to 2.*");
+      assert.include(plugin().data.versionWarningShown!, "1.0 to 2.*");
+      await syncFinished();
+      assert.isTrue(Zotero.Prefs.get(pref, true));
+      assert.isUndefined(plugin().data.lastApplied);
+      // A preview still shows the changes, and that they would not apply.
+      byID<HTMLButtonElement>(win, "preview-changes")!.click();
+      await waitFor(
+        () => byID(win, "restoration")!.textContent!.includes(pref),
+        "previewed",
+      );
+      await plugin().data.operation;
+      assert.include(status(), "Nothing was applied by this preview");
+      assert.include(status(), "This computer runs Zotero");
+
+      // Inside the versions, the same settings apply.
+      await setRole(group, "owner");
+      Zotero.Prefs.set(pref, false, true);
+      const policy = JSON.parse(FIXTURE_POLICY);
+      Zotero.Prefs.set(
+        POLICY_PREF,
+        JSON.stringify({ ...policy, zoteroVersions: inside }),
+        true,
+      );
+      await publish();
+      await setRole(group, "member");
+      Zotero.Prefs.set(unconfirmed, 0, true);
+      Zotero.Prefs.set(pref, true, true);
+      await syncFinished();
+      await waitFor(() => status().includes("Snapshot restored"), "restored");
+      assert.isFalse(Zotero.Prefs.get(pref, true));
+      assert.notInclude(status(), "This computer runs");
+    } finally {
+      plugin().data.versionWarningShown = shown;
+      await setRole(group, "owner");
+      Zotero.Prefs.set(POLICY_PREF, FIXTURE_POLICY, true);
+      Zotero.Prefs.set(unconfirmed, 0, true);
+      await publish();
+      await setRole(group, role);
+      await closeSettings(win);
+    }
+  });
+
   it("restores in an administrator's profile only while it has no policy", async function () {
     const unconfirmed = config.prefsPrefix + ".unconfirmedGroupID";
     const restore = () => plugin().api.restoreSnapshot();

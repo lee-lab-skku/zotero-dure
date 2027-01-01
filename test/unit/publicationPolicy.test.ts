@@ -12,6 +12,7 @@ import {
   decidePreference,
   emptyPolicy,
   isEmptyPolicy,
+  selectsContent,
   isPublished,
   overlaps,
   parseStoredPolicy,
@@ -262,6 +263,28 @@ test("stored text: empty means unset, anything else must be valid", () => {
     isEmptyPolicy({ ...emptyPolicy(), actions: [{ id: "a" }] }),
     false,
   );
+});
+
+test("Zotero versions are optional, validated, and enough for a policy", () => {
+  const withVersions = (zoteroVersions: unknown) => ({
+    ...emptyPolicy(),
+    zoteroVersions,
+  });
+  const range = { min: "10.0", max: "10.*" };
+  const policy = validatePolicy(withVersions(range));
+  assert.deepEqual(policy.zoteroVersions, range);
+  assert.equal("zoteroVersions" in validatePolicy(emptyPolicy()), false);
+  assert.equal(isEmptyPolicy(policy), false);
+  assert.equal(selectsContent(policy), false);
+  for (const [value, error] of [
+    ["10.*", /zoteroVersions: must be an object/],
+    [{}, /zoteroVersions: must set min, max, or both/],
+    [{ min: "10.*" }, /zoteroVersions\.min: must be a version/],
+    [{ max: "ten" }, /zoteroVersions\.max: must be a version/],
+    [{ min: "11.0", max: "10.*" }, /zoteroVersions: min must not be later/],
+    [{ ...range, reason: "x" }, /zoteroVersions: unknown field "reason"/],
+  ] as const)
+    assert.throws(() => validatePolicy(withVersions(value)), error);
 });
 
 test("the longest matching branch decides, by include or exclude", () => {
@@ -720,6 +743,15 @@ test("comparison reports added, removed, and changed entries", () => {
   });
   assert.equal(isUnchanged(diff), false);
   assert.equal(isUnchanged(diffPublications(after, after)), true);
+  // A change of the Zotero versions alone is a change to publish.
+  const limited = { ...after, zoteroVersions: { max: "10.*" } };
+  const versions = diffPublications(after, limited);
+  assert.deepEqual(versions.zoteroVersions, {
+    before: undefined,
+    after: { max: "10.*" },
+  });
+  assert.equal(isUnchanged(versions), false);
+  assert.equal(isUnchanged(diffPublications(limited, { ...limited })), true);
   const first = diffPublications(undefined, after);
   assert.equal(first.preferences.added.length, 3);
   assert.deepEqual(first.styles.added, ["s1", "s3"]);

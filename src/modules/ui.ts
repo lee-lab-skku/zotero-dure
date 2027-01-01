@@ -12,12 +12,15 @@ import {
   publishSnapshot,
   restoreSnapshot,
   retryPendingPush,
+  runsOutside,
   EmptyPublication,
   IncompleteRestoration,
   InvalidSnapshotItem,
   type PublicationResult,
   type RestorationPreview,
+  type RestoreStatus,
 } from "./snapshot";
+import type { ZoteroVersions } from "./zoteroVersions";
 import { MultipleSnapshots, NewerFormat, PendingSnapshot } from "./format";
 import { GitError, GitMissing, GitSetupError, NETWORK_TIMEOUT } from "./git";
 
@@ -115,8 +118,8 @@ function errorMessage(error: unknown, publishing = false) {
   return getString("operation-failed") + "\n" + String(error);
 }
 
-function restoreMessage(status: string) {
-  const lines = [getString(`status-${status}` as "status-restored")];
+function restoreMessage(status: Exclude<RestoreStatus, "outside-versions">) {
+  const lines = [getString(`status-${status}`)];
   if (status === "unchanged" && addon.data.restartNeeded)
     lines.push(getString("restart-needed"));
   const git = addon.data.git;
@@ -131,6 +134,39 @@ function restoreMessage(status: string) {
       lines.push(getString("status-fetch-failed"), gitMessage(git.fetchError));
   }
   return lines.join("\n");
+}
+
+export function describeVersions({ min, max }: ZoteroVersions) {
+  if (min === undefined) return getString("versions-max", { max: max! });
+  if (max === undefined) return getString("versions-min", { min });
+  return getString("versions-range", { min, max });
+}
+
+/** The warning about this Zotero's version that the last snapshot calls for. */
+function versionWarning() {
+  const versions = addon.data.zoteroVersions;
+  return versions && runsOutside(versions)
+    ? getString("version-warning", {
+        version: Zotero.version,
+        versions: describeVersions(versions),
+      })
+    : undefined;
+}
+
+/**
+ * Shows the version warning in a passing notification, because members
+ * rarely open the settings. Once in a session is enough, since the status
+ * keeps it.
+ */
+function notifyVersionWarning() {
+  const warning = versionWarning();
+  if (!warning || addon.data.versionWarningShown === warning) return;
+  addon.data.versionWarningShown = warning;
+  const notification = new Zotero.ProgressWindow();
+  notification.changeHeadline(config.addonName);
+  notification.addDescription(warning);
+  notification.show();
+  notification.startCloseTimer(15000);
 }
 
 function publicationMessage(result: PublicationResult) {
@@ -185,9 +221,15 @@ export async function runAction(action: Action) {
           (status === "unconfirmed" && addon.data.restorationListener)
         )
           setRestorationPreview(await previewRestoration());
-        setStatus(
-          status ? restoreMessage(status) : getString("status-previewed"),
-        );
+        const lines =
+          status === "outside-versions"
+            ? []
+            : [status ? restoreMessage(status) : getString("status-previewed")];
+        // A preview warns as well that its changes would not be applied.
+        const warning = versionWarning();
+        if (warning) lines.push(warning);
+        setStatus(lines.join("\n"));
+        if (status === "outside-versions") notifyVersionWarning();
       } catch (error) {
         setStatus(errorMessage(error));
       }

@@ -1,5 +1,6 @@
 import { isRecord, safeFilename } from "./policy";
 import { isBetterBibtexFileName } from "./betterBibtex";
+import { readZoteroVersions, type ZoteroVersions } from "./zoteroVersions";
 
 // Snapshot contract. These literals are part of the format, so they do not
 // follow the display name: renaming them makes earlier snapshots unreadable.
@@ -134,6 +135,14 @@ export interface Manifest {
   format: number;
   createdAt: string;
   files: SnapshotFile[];
+  /** The Zotero versions that the group's administrator chose. */
+  zoteroVersions?: ZoteroVersions;
+}
+
+/** The Zotero versions as a field of their own, or nothing without them. */
+function carriedVersions(value: unknown) {
+  const zoteroVersions = readZoteroVersions(value);
+  return zoteroVersions ? { zoteroVersions } : {};
 }
 
 /** Validates a Git release's `manifest.json`. */
@@ -161,6 +170,7 @@ export function parseManifest(value: unknown): Manifest {
         throw new Error("Invalid snapshot file digest: " + String(name));
       return { name: name as string, sha256 };
     }),
+    ...carriedVersions(value.zoteroVersions),
   };
 }
 
@@ -191,17 +201,21 @@ export function payloadText(file: PayloadFile) {
 
 /**
  * The group library's bundle: every payload file as text in one JSON file,
- * so that one attachment, replaced as a whole, carries the snapshot.
+ * so that one attachment, replaced as a whole, carries the snapshot. The
+ * Zotero versions sit beside the files. Versions of the plugin that do not
+ * know them ignore them and apply the files in any Zotero.
  */
 export function encodeBundle(
   files: PayloadFile[],
   createdAt: string,
   sha256: Hasher,
+  zoteroVersions?: ZoteroVersions,
 ): Uint8Array {
   checkPayloadNames(files.map((file) => file.name));
   const bundle = {
     format: GROUP_FORMAT,
     createdAt,
+    zoteroVersions,
     files: files.map((file) => ({
       name: file.name,
       sha256: sha256(file.data),
@@ -219,7 +233,12 @@ export function encodeBundle(
 export function decodeBundle(
   data: Uint8Array,
   sha256: Hasher,
-): { format: number; createdAt: string; files: VerifiedFile[] } {
+): {
+  format: number;
+  createdAt: string;
+  files: VerifiedFile[];
+  zoteroVersions?: ZoteroVersions;
+} {
   let value: unknown;
   try {
     value = JSON.parse(payloadText({ name: BUNDLE_NAME, data }));
@@ -251,7 +270,12 @@ export function decodeBundle(
       throw new Error("Snapshot checksum mismatch: " + String(name));
     return { name: name as string, sha256: digest, data: bytes };
   });
-  return { format, createdAt: value.createdAt, files };
+  return {
+    format,
+    createdAt: value.createdAt,
+    files,
+    ...carriedVersions(value.zoteroVersions),
+  };
 }
 
 /**

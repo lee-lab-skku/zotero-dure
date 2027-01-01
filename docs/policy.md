@@ -1,6 +1,6 @@
 # Publication policy format
 
-The publication policy records which settings and files an administrator wants to publish.
+The publication policy records which settings and files an administrator wants to publish and which Zotero versions the group should run.
 The editor and publisher share this JSON format.
 Members restore the [snapshot](snapshot.md) without reading the policy.
 
@@ -47,7 +47,8 @@ To preserve a member's own formula, exclude [both preferences](../guide/settings
   "betterBibtexFiles": [
     { "name": "lab-citekey-exceptions.csv", "reason": "Exceptions that the citation-key formula looks up" }
   ],
-  "actions": [{ "id": "copyNoteLink" }]
+  "actions": [{ "id": "copyNoteLink" }],
+  "zoteroVersions": { "min": "10.0", "max": "10.*" }
 }
 ```
 
@@ -64,10 +65,12 @@ A policy is an object with the following fields.
 | `translators` | Array of `{ id, reason? }` entries with unique translator IDs |
 | `betterBibtexFiles` | Optional array of `{ name, reason? }` entries for files in `better-bibtex` under the administrator's Zotero data directory |
 | `actions` | Optional array of `{ id, reason? }` entries with unique IDs of Actions & Tags actions |
+| `zoteroVersions` | Optional object with `min`, `max` or both, the [Zotero versions](architecture.md#zotero-versions) that the group's members should run |
 
 Where allowed, `reason` is an optional string shown in the editor and preview.
 It has no effect on selection.
 The editor always saves `betterBibtexFiles` and `actions`, and omitting either selects nothing of its kind.
+It saves `zoteroVersions` only when a version is entered.
 File names must follow the [payload rules](snapshot.md#payload-files) and be unique regardless of case.
 
 ## Branch rules
@@ -90,6 +93,7 @@ Each error includes the field path, such as `preferences[0].mode`, for display i
 - **Uniqueness** &mdash; Reject duplicate branches, keys, IDs and file names within their respective scopes.
 - **Branches and keys** &mdash; Require dotted names with non-empty segments and no whitespace or control characters.
 - **IDs** &mdash; Require non-empty strings without surrounding spaces.
+- **Zotero versions** &mdash; Require up to four numbers separated by dots, after which `max` may end in `.*`, and a `min` no later than `max`.
 
 ## Selection rules
 

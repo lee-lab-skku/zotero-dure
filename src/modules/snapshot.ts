@@ -63,6 +63,7 @@ import {
 import {
   isEmptyPolicy,
   parseStoredPolicy,
+  selectsContent,
   type Policy,
 } from "./publicationPolicy";
 import {
@@ -89,6 +90,7 @@ import {
   compareWithProfile,
   type RestorationChanges,
 } from "./restorationPreview";
+import { isOutside, type ZoteroVersions } from "./zoteroVersions";
 import { GitError, repositorySettings } from "./git";
 import {
   discardPending,
@@ -359,7 +361,10 @@ async function readGroupSnapshot({
     throw new InvalidSnapshotItem(
       "The snapshot file's format differs from the one in the item's Extra field",
     );
-  return validatePayload(bundle.files, item.libraryID + ":" + item.key);
+  return {
+    ...validatePayload(bundle.files, item.libraryID + ":" + item.key),
+    zoteroVersions: bundle.zoteroVersions,
+  };
 }
 
 interface ResourceFile {
@@ -544,6 +549,7 @@ async function capture(policy: Policy, current: PublicationContent[]) {
     actions: installedActions
       .filter(({ id }) => actions.published.some((entry) => entry.id === id))
       .map(({ id, action }) => ({ id, action: withoutShortcut(action) })),
+    zoteroVersions: policy.zoteroVersions,
   };
   const describe = (entry: AddonPreview["unavailable"][number]) =>
     entry.name + ": " + entry.problem;
@@ -637,12 +643,14 @@ async function writeRelease(
   files: PayloadFile[],
   directory: string,
   createdAt: string,
+  zoteroVersions?: ZoteroVersions,
 ) {
   for (const file of files)
     await IOUtils.write(PathUtils.join(directory, file.name), file.data);
   const manifest: Manifest = {
     format: RELEASE_FORMAT,
     createdAt,
+    zoteroVersions,
     files: files.map((file) => ({
       name: file.name,
       sha256: sha256Hex(file.data),
@@ -687,6 +695,7 @@ async function readRelease(release: GitRelease, url: string) {
     return {
       ...validatePayload(files, "git:" + url + "#" + release.tag),
       format: manifest.format,
+      zoteroVersions: manifest.zoteroVersions,
     };
   } finally {
     await IOUtils.remove(extracted.directory, { recursive: true });
@@ -749,7 +758,12 @@ async function readCurrent(
   };
 }
 
-function isEmptyContent({ preferences, ...lists }: Publication) {
+/** Whether nothing was captured. The Zotero versions come from the policy. */
+function isEmptyContent({
+  preferences,
+  zoteroVersions: _,
+  ...lists
+}: Publication) {
   return (
     !Object.keys(preferences).length &&
     Object.values(lists).every((list) => !list.length)
@@ -783,9 +797,11 @@ async function prepare(): Promise<PreparedPublication> {
     groupName: group.name,
     settingsRevision: activeSettingsRevision,
     policyText,
+    // A policy of Zotero versions alone is a choice, but selected settings
+    // that all turn out missing are not.
     empty: isEmptyPolicy(stored.policy)
       ? "policy"
-      : isEmptyContent(captured.content)
+      : selectsContent(stored.policy) && isEmptyContent(captured.content)
         ? "content"
         : undefined,
     createdAt: new Date().toISOString(),
@@ -1002,7 +1018,12 @@ async function publish(
       ? repositorySettings()
       : undefined;
     if (settings) {
-      const names = await writeRelease(files, directory, prepared.createdAt);
+      const names = await writeRelease(
+        files,
+        directory,
+        prepared.createdAt,
+        prepared.content.zoteroVersions,
+      );
       ensureAlive();
       stage = await stageRelease(settings, directory, names);
       if ((stage.previous && releaseKey(stage.previous)) !== expected("git"))
@@ -1017,7 +1038,12 @@ async function publish(
       result.itemID = await commitToGroup(
         group,
         target,
-        encodeBundle(files, prepared.createdAt, sha256Hex),
+        encodeBundle(
+          files,
+          prepared.createdAt,
+          sha256Hex,
+          prepared.content.zoteroVersions,
+        ),
         directory,
       );
       result.sync = requestSync(group.libraryID);
@@ -1147,24 +1173,52 @@ export type RestoreStatus =
   | "unconfirmed"
   | "missing"
   | "missing-release"
+  /** This Zotero is outside the snapshot's versions, so nothing was applied. */
+  | "outside-versions"
   | "unchanged"
   | "restored"
   /** Restored, and a data file or an action changed since Zotero started. */
   | "restored-restart";
 
 async function restore(): Promise<RestoreStatus> {
+  addon.data.zoteroVersions = undefined;
   const group = resolveGroup(false);
   if (!group) return "unconfigured";
   if (isPublisher(group)) return "publisher";
   if (!isConfirmed(group)) return "unconfirmed";
   const snapshot = await loadSnapshot(group);
-  return typeof snapshot === "string" ? snapshot : apply(snapshot);
+  if (typeof snapshot === "string") return snapshot;
+  const { zoteroVersions } = snapshot;
+  if (zoteroVersions && runsOutside(zoteroVersions)) return "outside-versions";
+  return apply(snapshot);
 }
 
-type Snapshot = ReturnType<typeof validatePayload>;
+/** Whether this Zotero is outside some versions, by Zotero's own ordering. */
+export function runsOutside(versions: ZoteroVersions) {
+  return isOutside(versions, Zotero.version, (a, b) =>
+    Services.vc.compare(a, b),
+  );
+}
 
-/** The validated snapshot on the member's delivery path, or why there is none. */
+type Snapshot = ReturnType<typeof validatePayload> & {
+  zoteroVersions?: ZoteroVersions;
+};
+
+/**
+ * The validated snapshot on the member's delivery path, or why there is
+ * none. Its Zotero versions are kept for the warning.
+ */
 async function loadSnapshot(
+  group: Zotero.Group,
+): Promise<Snapshot | "missing" | "missing-release"> {
+  addon.data.zoteroVersions = undefined;
+  const snapshot = await readSelectedPath(group);
+  if (typeof snapshot !== "string")
+    addon.data.zoteroVersions = snapshot.zoteroVersions;
+  return snapshot;
+}
+
+async function readSelectedPath(
   group: Zotero.Group,
 ): Promise<Snapshot | "missing" | "missing-release"> {
   if (deliveryPath() === "git") return loadRelease();

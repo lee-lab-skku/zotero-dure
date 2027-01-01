@@ -32,6 +32,10 @@ restored-incomplete = Snapshot restored, except for these add-ons:
 addon-failed = { $name }: { $problem }
 addon-retry = Zotero Dure tries them again after the next sync.
 restart-needed = Restart Zotero to load updated Better BibTeX data files or Actions & Tags actions.
+version-warning = This computer runs Zotero { $version }, but this group's policy is to use Zotero { $versions }. Zotero Dure cannot change the version of Zotero, so install one of those versions yourself. Until then, it does not apply the group's settings.
+versions-range = { $min } to { $max }
+versions-min = { $min } or later
+versions-max = { $max } or earlier
 status-missing-release = No release tag was found in the repository. Ask an administrator to publish one.
 status-release = Release { $tag } from the repository.
 status-fetch-failed = The repository could not be fetched, so the release fetched earlier was used.
@@ -113,6 +117,11 @@ better-bibtex-files-description = Only the files listed here are published, from
 actions-heading = Actions & Tags actions
 actions-description = Only the actions listed here are published, with their full code. Members keep their other actions and their own shortcuts, which are never published. Whether an action is on follows your profile.
 addon-not-shared = { $name } is not among the published add-ons. Members without it can use the selection below only after installing it.
+versions-heading = Zotero versions
+versions-description = The Zotero versions that everyone in the group should run. Members outside them get a warning instead of the snapshot, and keep what they already have. Leave both empty to allow any version. End the last version in .* to cover every version that starts that way, such as 10.* for all of Zotero 10.
+versions-min-placeholder = First version, such as 10.0
+versions-max-placeholder = Last version, such as 10.*
+own-version-outside = This profile runs Zotero { $version }, which is outside these versions.
 no-entries = None listed.
 add-installed = Add
 
@@ -179,6 +188,9 @@ change-addon-changed = Changed add-on { $id }: { $before } → { $after }
 change-resource-added = Added { $id }
 change-resource-removed = Removed { $id }
 change-resource-changed = Changed { $id }
+change-versions-added = Added Zotero versions: { $after }
+change-versions-removed = Removed Zotero versions (were { $before })
+change-versions-changed = Changed Zotero versions: { $before } → { $after }
 
 ## Delivery settings
 

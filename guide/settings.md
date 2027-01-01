@@ -1,6 +1,6 @@
 # Settings and files
 
-Administrators use the publication policy to choose what to share from their Zotero profile.
+Administrators use the publication policy to choose what to share from their Zotero profile and which Zotero versions their group should run.
 Members can use this guide to check which settings and files a snapshot can replace and which preferences always stay local.
 
 ## Publication policy
@@ -117,6 +117,23 @@ Sharing the actions does not depend on sharing the add-on, because members may i
 The editor and the preview say so when you share actions without it, and the same goes for data files and Better BibTeX.
 Versions up to 0.2.1 could publish the actions' preferences through a preference rule.
 Such a rule no longer shares them, and the preview does not list them as removed, so add each action here.
+
+### Zotero versions
+
+Set the Zotero versions that everyone in your group should run.
+Much of what your group works with, such as its add-ons, can depend on the version, so choose a range that suits all of it.
+Enter the first and last version, or only one of them.
+End the last version in `.*` to cover every version that starts that way, such as `10.*` for all of Zotero 10.
+A plain `10` would leave out 10.0.1 and everything after it.
+
+Members outside these versions get nothing new from the snapshot and keep what they already have.
+They see a warning in the **Zotero Dure** pane, and a notification once each time they start Zotero.
+Zotero Dure cannot install another Zotero version or stop Zotero from updating.
+The snapshot applies once they start a version inside the range.
+
+Members need a Zotero Dure later than 1.0.0-beta.1 for this, because earlier ones apply the snapshot whatever the range.
+In Zotero versions that Zotero Dure itself does not support, which follow from the [README](../README.md), Zotero turns the plugin off.
+Nothing is applied there either, but the member sees no warning.
 
 ### Better BibTeX citation keys
 
