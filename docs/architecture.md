@@ -283,6 +283,9 @@ These rules apply to add-ons.
   Any member who can edit the group could have changed that URL, so use it only if its file is identical to the administrator's installed package.
 - **Missing exact download** &mdash; Block publishing instead of omitting the add-on, because **Off** says that the version matters.
 - **Verification** &mdash; Check the downloaded add-on's ID and version before installation continues, and cancel it on a mismatch.
+  Cancel it as well when Zotero would turn the downloaded version off, as it does when the add-on's manifest excludes the running Zotero version.
+  Zotero's installer goes on in that case and leaves the add-on turned off, in place of an installed version that worked.
+  An exact version that is already installed but turned off counts as a failure too, so that the status names the add-on.
 - **Failure** &mdash; Go on with the other add-ons and then report every failure with the add-on's name or ID.
   One add-on without a compatible version or a working download must not keep members from getting the rest.
   Count the snapshot as applied, so that the next sync tries only the failed add-ons and leaves the settings alone.

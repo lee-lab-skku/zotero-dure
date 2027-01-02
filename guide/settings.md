@@ -85,6 +85,11 @@ Members receive that setting too.
 With **Default** or **On**, members may get a newer version than you tested, so use **Off** when the version matters.
 An add-on without an HTTPS update manifest that offers a compatible version is left out, and the preview reports it.
 
+With **Off**, a member whose Zotero cannot run your version does not get it and keeps any other version they have.
+Automatic updates of that version are turned off as well.
+Their status names the add-on, also when they already have your version and Zotero has turned it off.
+To have such members change their Zotero instead, set a range of [Zotero versions](#zotero-versions), outside which members get nothing new from the snapshot.
+
 Publishing stops in two cases, until you resolve the case and preview again.
 
 - **No download** &mdash; The preview finds no download for an **Off** version.

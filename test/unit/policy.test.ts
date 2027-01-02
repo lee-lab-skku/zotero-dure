@@ -355,7 +355,7 @@ test("validates add-on records and rejects duplicate IDs", () => {
     assert.throws(() => parseAddons([invalid]), JSON.stringify(invalid));
 });
 
-test("add-on installation skips matching versions and verifies downloaded identity", async () => {
+test("add-on installation skips matching versions, verifies downloaded identity, and refuses a version that Zotero turns off", async () => {
   const record = {
     id: "a@example.org",
     version: "2",
@@ -365,19 +365,33 @@ test("add-on installation skips matching versions and verifies downloaded identi
   let installed = 0;
   let current = "2";
   let downloadedID = record.id;
+  let turnedOff = false;
+  let installedOff = false;
+  let updatesCancelled = 0;
   const manager = {
-    getAddonByID: async () => ({ version: current }),
+    getAddonByID: async () => ({ version: current, appDisabled: installedOff }),
     getInstallForURL: async () => {
       requested++;
       let listener: any;
       const install = {
-        addon: { id: downloadedID, version: "2" },
+        // As for a download, whose package is known only once it has arrived.
+        addon: undefined as any,
+        // AddonManager.ERROR_INCOMPATIBLE
+        error: turnedOff ? -11 : 0,
         addListener: (value: any) => {
           listener = value;
         },
         removeListener: () => {},
         cancel: () => {},
         install: async () => {
+          install.addon = {
+            id: downloadedID,
+            version: "2",
+            appDisabled: turnedOff,
+            updateInstall: turnedOff
+              ? { cancel: () => updatesCancelled++ }
+              : null,
+          };
           if (listener.onDownloadEnded()) {
             installed++;
             listener.onInstallEnded();
@@ -402,6 +416,30 @@ test("add-on installation skips matching versions and verifies downloaded identi
   downloadedID = record.id;
   await installAddon(record, () => true);
   assert.equal(installed, 1);
+  (globalThis as any).Zotero = { version: "11.0.1" };
+  try {
+    turnedOff = true;
+    await assert.rejects(
+      installAddon(record, () => true),
+      /Zotero 11\.0\.1 would turn version 2 off \(-11\)/,
+    );
+    assert.equal(installed, 1);
+    assert.equal(updatesCancelled, 1);
+    turnedOff = false;
+    // The version is installed already, and Zotero has turned it off.
+    current = "2";
+    installedOff = true;
+    const before = requested;
+    await assert.rejects(
+      installAddon(record, () => true),
+      /Zotero 11\.0\.1 has turned version 2 off/,
+    );
+    assert.equal(requested, before);
+    current = "1";
+    installedOff = false;
+  } finally {
+    delete (globalThis as any).Zotero;
+  }
   await assert.rejects(
     installAddon(record, () => false),
     /stopped/,

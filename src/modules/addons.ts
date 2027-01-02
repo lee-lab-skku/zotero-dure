@@ -411,7 +411,15 @@ export async function installAddon(
   manager: InstallManager = getAddonManager(),
 ) {
   const current = await manager.getAddonByID(record.id);
-  if (current?.version === record.version) return;
+  if (current?.version === record.version) {
+    // Zotero turns an installed version off when it stops being able to run
+    // it, for instance after Zotero itself was updated.
+    if (current.appDisabled)
+      throw new Error(
+        `Zotero ${Zotero.version} has turned version ${record.version} off`,
+      );
+    return;
+  }
   if (!alive()) throw new Error("Plugin stopped");
   const install = await manager.getInstallForURL(record.spec);
   // Download metadata is available only after the download finishes.
@@ -432,6 +440,25 @@ export async function installAddon(
             "Downloaded package identity or version does not match, or plugin stopped",
           );
           install.cancel();
+          return false;
+        }
+        // Zotero's installer goes on with a package that this Zotero will
+        // not run, such as one whose manifest stops at an earlier Zotero
+        // version. It notes the reason in install.error and leaves the
+        // add-on turned off, in place of an installed version that worked.
+        if (install.addon.appDisabled) {
+          fail(
+            `Zotero ${Zotero.version} would turn version ${record.version} off (${install.error})`,
+          );
+          // For such a package Zotero also prepares an update to the newest
+          // version that it can run, which would stay listed as available.
+          const update = install.addon.updateInstall;
+          install.cancel();
+          try {
+            update?.cancel();
+          } catch {
+            // It is no longer waiting to be downloaded.
+          }
           return false;
         }
         return true;

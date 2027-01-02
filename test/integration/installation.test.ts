@@ -12,8 +12,15 @@ import { snapshotExtra } from "../../src/modules/format";
 
 const ID = "zotero-dure-integration-fixture@example.invalid";
 
-/** Builds a plugin package that every supported Zotero version can install. */
-async function buildFixture(directory: string, version: string) {
+/**
+ * Builds a plugin package that every supported Zotero version can install,
+ * unless `limits` gives it another range of Zotero versions.
+ */
+async function buildFixture(
+  directory: string,
+  version: string,
+  limits: { strict_max_version?: string } = {},
+) {
   const source = PathUtils.join(directory, version);
   await IOUtils.makeDirectory(source);
   await IOUtils.writeJSON(PathUtils.join(source, "manifest.json"), {
@@ -26,6 +33,7 @@ async function buildFixture(directory: string, version: string) {
         update_url: "https://example.invalid/update.json",
         strict_min_version: "9.0",
         strict_max_version: "11.*",
+        ...limits,
       },
     },
   });
@@ -84,6 +92,8 @@ describe("native add-on installation", function () {
     );
     for (const version of ["1.0", "2.0"])
       await buildFixture(directory, version);
+    // An earlier version that stops at Zotero 8, below every supported one.
+    await buildFixture(directory, "0.9", { strict_max_version: "8.*" });
   });
 
   beforeEach(function () {
@@ -115,6 +125,54 @@ describe("native add-on installation", function () {
     }
     assert.include(error, "identity");
     assert.isNull(await manager.getAddonByID(ID));
+  });
+
+  it("refuses a version that this Zotero turns off and keeps the installed one", async function () {
+    await installAddon(
+      { id: ID, version: "2.0", spec: spec("2.0") },
+      () => true,
+      localManager,
+    );
+    let error = "";
+    try {
+      await applyAddon(
+        { id: ID, autoUpdate: "off", version: "0.9", spec: spec("0.9") },
+        () => true,
+        localManager,
+      );
+    } catch (failure) {
+      error = String(failure);
+    }
+    assert.include(error, "would turn version 0.9 off");
+    const installed = await manager.getAddonByID(ID);
+    assert.equal(installed?.version, "2.0");
+    assert.isTrue(installed?.isActive);
+    // Nothing is left to install at the next start either.
+    assert.isFalse(
+      (await manager.getAllInstalls()).some(
+        (install: { addon?: { id: string } }) => install.addon?.id === ID,
+      ),
+    );
+
+    // A member who already has that version, as Zotero's own installer
+    // leaves it, is told that it is turned off, without another download.
+    await uninstall();
+    const direct = await localManager.getInstallForURL(spec("0.9"));
+    await direct.install();
+    assert.isTrue((await manager.getAddonByID(ID))?.appDisabled);
+    downloads = [];
+    error = "";
+    try {
+      await applyAddon(
+        { id: ID, autoUpdate: "off", version: "0.9", spec: spec("0.9") },
+        () => true,
+        localManager,
+      );
+    } catch (failure) {
+      error = String(failure);
+    }
+    assert.include(error, "has turned version 0.9 off");
+    assert.lengthOf(downloads, 0);
   });
 
   it("pins, downgrades, and releases an add-on with its automatic update setting", async function () {
