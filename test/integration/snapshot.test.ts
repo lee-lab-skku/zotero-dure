@@ -1079,8 +1079,12 @@ describe("plugin lifecycle and snapshots", function () {
     try {
       const input = (id: string) => byID<HTMLInputElement>(win, id)!;
       await waitFor(() => !!input("min-version"), "editor shown");
+      // Saving one bound leaves the other in place, so that it keeps the focus
+      // that a Tab or a click has just given it.
+      const maximum = input("max-version");
       change(input("min-version"), inside.min);
-      change(input("max-version"), inside.max);
+      assert.strictEqual(input("max-version"), maximum);
+      change(maximum, inside.max);
       assert.deepEqual(stored(), inside);
       const section = () => byID(win, "policy-zotero-versions")!;
       assert.isNull(section().querySelector(".own-version-outside"));

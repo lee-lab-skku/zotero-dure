@@ -843,18 +843,30 @@ function ownVersionNote(versions?: ZoteroVersions) {
 function renderZoteroVersions() {
   const versions = editor!.policy.zoteroVersions;
   const slot = errorSlot();
+  const own = element("div", {}, ...ownVersionNote(versions));
   // Both bounds are saved together, so that moving the range never has to
-  // pass through one whose bounds are out of order.
-  const save = () =>
-    edit((draft) => {
-      const [min, max] = [minimum.value.trim(), maximum.value.trim()];
-      if (min || max)
-        draft.zoteroVersions = {
-          ...(min ? { min } : {}),
-          ...(max ? { max } : {}),
-        };
-      else delete draft.zoteroVersions;
-    }, slot);
+  // pass through one whose bounds are out of order. Only the note is drawn
+  // again: a change is saved when its field loses the focus, and rebuilding
+  // the editor then would remove the other bound just as a Tab or a click
+  // moves the focus to it.
+  const save = () => {
+    const [min, max] = [minimum.value.trim(), maximum.value.trim()];
+    const saved = edit(
+      (draft) => {
+        if (min || max)
+          draft.zoteroVersions = {
+            ...(min ? { min } : {}),
+            ...(max ? { max } : {}),
+          };
+        else delete draft.zoteroVersions;
+      },
+      slot,
+      false,
+    );
+    if (!saved || !editor) return;
+    [minimum.value, maximum.value] = [min, max];
+    own.replaceChildren(...ownVersionNote(editor.policy.zoteroVersions));
+  };
   const minimum = textInput(
     versions?.min ?? "",
     text("versions-min-placeholder"),
@@ -880,7 +892,7 @@ function renderZoteroVersions() {
       maximum,
     ),
     slot,
-    ...ownVersionNote(versions),
+    own,
   );
 }
 
