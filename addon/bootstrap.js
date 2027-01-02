@@ -22,9 +22,13 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
   const ctx = { rootURI };
   ctx._globalThis = ctx;
 
-  Services.scriptloader.loadSubScript(
-    `${rootURI}/content/scripts/__addonRef__.js`,
-    ctx,
+  // Zotero 11's platform refuses to load a script from a plugin's own files
+  // unless the caller passes allowUnsafeURL. Zotero 11 still lets a plain
+  // loadSubScript() through, but only until plugins have moved to this call.
+  // Zotero 9 and 10 ignore the option.
+  Services.scriptloader.loadSubScriptWithOptions(
+    `${rootURI}content/scripts/__addonRef__.js`,
+    { target: ctx, allowUnsafeURL: true },
   );
   await Zotero.__addonInstance__.hooks.onStartup();
 }

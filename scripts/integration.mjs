@@ -52,6 +52,11 @@ runner.startZotero = async () => {
     "extensions.zotero.useDataDir": true,
     "extensions.zotero.dataDir": data,
     "devtools.debugger.remote-enabled": false,
+    // Zotero 11 sets this to let plugins load their scripts the way they did
+    // before its platform began to refuse it, and says it will stop. Turn it
+    // off so that the suite fails if the plugin comes to rely on it. Earlier
+    // versions have no such preference.
+    "security.allow_unsafe_subscript_loads": false,
   };
   await writeFile(
     profile + "/prefs.js",

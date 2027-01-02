@@ -9,6 +9,8 @@ For commands and the choice of tests, see [Verification requirements](../CONTRIB
 
 - **Profile and data** &mdash; It empties `.scaffold/test/profile`, `.scaffold/test/data`, and `.scaffold/test/resource` and starts Zotero with them, so it never uses the directories in `.env`.
 - **Loading** &mdash; Extension proxy files load the plugin and the test runner without the scaffold's remote-debugging installation.
+  The profile turns off `security.allow_unsafe_subscript_loads`, which Zotero 11 sets so that plugins can still load scripts without `allowUnsafeURL`.
+  A script load that depends on it therefore fails the suite on Zotero 11.
 - **Reporting** &mdash; Results reach the harness over a local HTTP port, and the harness stops Zotero if a run takes longer than 120 seconds.
 - **Log** &mdash; Zotero's debug output goes to `.scaffold/test/zotero.log`.
 - **Fixtures** &mdash; Tests create local groups and need no Zotero account or sync.

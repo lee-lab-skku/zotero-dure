@@ -217,6 +217,10 @@ describe("plugin lifecycle and snapshots", function () {
     const source = await Zotero.HTTP.request("GET", pane!.src);
     assert.include(source.responseText, "zotero-dure-group");
     assert.include(source.responseText, "zotero-dure-status");
+    // Zotero 11's platform blocks inline event handlers unless Zotero
+    // suspends the block, so the pane's script starts the pane instead.
+    assert.notMatch(source.responseText, /\son[a-z]+\s*=/);
+    assert.lengthOf(pane!.scripts ?? [], 1);
   });
 
   it("registers each main window once and removes its controls on unload", async function () {

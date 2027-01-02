@@ -18,6 +18,8 @@ async function startup() {
   addon.data.prefsPane = await Zotero.PreferencePanes.register({
     pluginID: config.addonID,
     src: rootURI + "content/preferences.xhtml",
+    // Calls onPrefsEvent when the pane has loaded.
+    scripts: [rootURI + "content/preferences.js"],
     label: getString("prefs-title"),
   });
   if (!addon.data.alive) {

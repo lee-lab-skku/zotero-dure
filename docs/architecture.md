@@ -60,6 +60,10 @@ The settings pane and the plugin's lifecycle follow these rules.
 - **One operation** &mdash; Preparing, publishing, and restoration share one gate, for the interface and the `api` object alike.
   The administrator's preview and publishing wait for a running operation instead of being dropped.
 - **Cleanup** &mdash; Remove the plugin's menu items, notifier observer, and settings pane on window unload and shutdown.
+- **Platform restrictions** &mdash; Load the plugin's own scripts with `allowUnsafeURL`, and put no event handlers in the pane's markup.
+  Zotero 11's platform refuses to load a plugin's script files without that option, and it blocks inline handlers.
+  Zotero 11 suspends both restrictions for now and plans to end the suspension.
+  The pane's script, `addon/content/preferences.js`, therefore starts the pane when Zotero sends the pane its `load` event.
 
 ## Publishing
 
