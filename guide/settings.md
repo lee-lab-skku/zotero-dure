@@ -29,12 +29,11 @@ The policy editor shows each with its reason.
 - **Accounts** &mdash; Zotero sync and WebDAV account names and the WebDAV server address.
   Passwords and API keys are kept in Zotero's login store, which the plugin does not read.
 - **Paths** &mdash; Zotero's data directory settings, the linked attachment base directory, and Better BibTeX's export attachment base directory.
+  The files that RTF Scan last used, the Translator Editor's folder, and the storage folder that Zotero watches for changed files stay local as well.
   Where Better BibTeX found programs such as Git, and the operating system it detected, stay local too.
 - **Local IDs** &mdash; Preferences in which Zotero names a library, collection, search or item by its ID in your own database.
   They include the collection that was open last, where new library tabs open, and which libraries hide Duplicate Items.
   In another profile such an ID names something else or nothing.
-  Versions up to 1.0.0-beta.2 could publish them through a preference rule.
-  The preview does not list them as removed, so publish once more to take them out of the snapshot for members on those versions.
 - **Better BibTeX auto-exports** &mdash; Each job is stored under its output file path.
 - **Actions & Tags actions** &mdash; Their preferences hold your whole list, so select single [actions](#actions--tags-actions) instead.
 - **Actions & Tags link bridge token** &mdash; It authorizes local requests to that plugin.
@@ -43,6 +42,9 @@ The policy editor shows each with its reason.
   To hold a plugin at one version, set its [Automatic Updates](#add-ons-styles-and-translators) to **Off**.
 - **Credential-like names** &mdash; Any preference whose name contains password, passwd, secret, token, API key, or credential.
 - **Names outside `extensions.`** &mdash; Firefox's own settings, such as network and security preferences, which publishing never reads.
+
+Versions up to 1.0.0-beta.2 could publish the local IDs and the RTF Scan, Translator Editor and watched-folder paths through a preference rule.
+The preview does not list them as removed, so publish once more to take them out of the snapshot for members on those versions.
 
 ## Distributed settings
 

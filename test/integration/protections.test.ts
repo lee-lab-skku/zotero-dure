@@ -53,6 +53,7 @@ describe("fixed preference protections", function () {
         '{"path":"/publisher/ref.bib"}',
       "extensions.zotero.translators.better-bibtex.path.git": "/publisher/git",
       "extensions.zotero-dure-fixture.apiKey": "publisher-key",
+      "extensions.zotero.rtfScan.lastInputFile": "/publisher/draft.rtf",
       // Collections of the publisher's database, by its own IDs.
       "extensions.zotero.newLibraryTabTarget": "C99999",
       "extensions.zotero.feeds.lastTranslationTarget": "C99999",

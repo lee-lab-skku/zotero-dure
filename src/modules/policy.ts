@@ -116,6 +116,29 @@ export const PROTECTIONS: readonly Protection[] = [
     match: "extensions.zotero.baseAttachmentPath",
     reason: "Linked attachment base directory, a local filesystem path.",
   },
+  {
+    kind: "key",
+    match: "extensions.zotero.rtfScan.lastInputFile",
+    reason: "File that RTF Scan last read, a local filesystem path.",
+  },
+  {
+    kind: "key",
+    match: "extensions.zotero.rtfScan.lastOutputFile",
+    reason: "File that RTF Scan last wrote, a local filesystem path.",
+  },
+  {
+    kind: "key",
+    match: "extensions.zotero.scaffold.translatorsDir",
+    reason:
+      "Translators folder of Zotero's Translator Editor, a local filesystem path.",
+  },
+  // Written on macOS, where Zotero compares it with the folder in use.
+  {
+    kind: "key",
+    match: "extensions.zotero.sync.storage.watcher.fsEventsStoragePath",
+    reason:
+      "Attachment storage folder that Zotero watches for changed files, a local filesystem path.",
+  },
   ...LOCAL_IDS.map(
     ([key, holds]): Protection => ({
       kind: "key",
