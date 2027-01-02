@@ -53,6 +53,9 @@ describe("fixed preference protections", function () {
         '{"path":"/publisher/ref.bib"}',
       "extensions.zotero.translators.better-bibtex.path.git": "/publisher/git",
       "extensions.zotero-dure-fixture.apiKey": "publisher-key",
+      // Collections of the publisher's database, by its own IDs.
+      "extensions.zotero.newLibraryTabTarget": "C99999",
+      "extensions.zotero.feeds.lastTranslationTarget": "C99999",
     };
     const protectedKeys = [...Object.keys(held), dataDirKey, groupKey];
     const dataDir = Zotero.Prefs.get(dataDirKey, true) as string;

@@ -40,6 +40,19 @@ const PROTECTED = [
   "extensions.zotero.useDataDir",
   "extensions.zotero.lastDataDir",
   "extensions.zotero.baseAttachmentPath",
+  "extensions.zotero.lastViewedFolder",
+  "extensions.zotero.newLibraryTabTarget",
+  "extensions.zotero.sourceList.persist",
+  "extensions.zotero.duplicateLibraries",
+  "extensions.zotero.unfiledLibraries",
+  "extensions.zotero.recentlyReadLibraries",
+  "extensions.zotero.retractedLibraries",
+  "extensions.zotero.retractions.recentItems",
+  "extensions.zotero.recentSaveTargets",
+  "extensions.zotero.feeds.lastTranslationTarget",
+  "extensions.zotero.documentCitations.lastAddToTarget",
+  "extensions.zotero.integration.citationDialogCollectionLastSelected",
+  "extensions.zotero.sync.storage.watcher.scannedLibraries",
   "extensions.zotero.translators.better-bibtex.baseAttachmentPath",
   "extensions.zotero.translators.better-bibtex.autoExport.%2Fhome%2Fa%2Fref%2Ebib",
   "extensions.zotero.translators.better-bibtex.path.git",
@@ -62,13 +75,21 @@ const PROTECTED = [
   "extensions",
 ];
 
-test("fixed protections cover accounts, paths, own settings, credentials, and names outside extensions", () => {
+test("fixed protections cover accounts, paths, local IDs, own settings, credentials, and names outside extensions", () => {
   for (const key of PROTECTED)
     assert.equal(isProtectedPreference(key), true, key);
   for (const key of [
     "extensions.zotero.automaticSnapshots",
     "extensions.zotero.sync.storage.groups.enabled",
     "extensions.zotero.saveRelativeAttachmentPath",
+    // My Publications belongs to My Library, whose ID every profile shares.
+    "extensions.zotero.publications",
+    // Zotero's server assigns the group IDs in this list.
+    "extensions.zotero.sync.librariesToSkip",
+    // Settings beside protected names, which hold no IDs.
+    "extensions.zotero.feeds.defaultTTL",
+    "extensions.zotero.integration.citationDialogMode",
+    "extensions.zotero.retractions.enabled",
     "extensions.zotero.actionsTags.actions.reviewCollectionKey",
     "extensions.zotero.translators.better-bibtex.autoExport",
     "extensions.zotero.translators.better-bibtex.autoExportDelay",
@@ -90,6 +111,10 @@ test("every protection carries a reason that the editor can show", () => {
   assert.match(
     protectionFor("extensions.zotero.dataDir")!.reason,
     /data directory/,
+  );
+  assert.equal(
+    protectionFor("extensions.zotero.newLibraryTabTarget")!.reason,
+    "The library or collection that new library tabs open, named by ID in this profile's database.",
   );
 });
 

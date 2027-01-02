@@ -31,7 +31,7 @@ Other administrators use the shared settings like any member, so their right to 
 
 ## Preference protections
 
-The fixed protections in `policy.ts` keep members' accounts and local paths out of snapshots.
+The fixed protections in `policy.ts` keep members' accounts, local paths and local database IDs out of snapshots.
 They are the only filter that members apply, so they also bound what an altered snapshot can change.
 
 - **Shared check** &mdash; Publishing's decisions and restoration's `parsePreferences` both apply them through `protectionFor`.
@@ -41,7 +41,10 @@ They are the only filter that members apply, so they also bound what an altered 
 - **Namespace** &mdash; Names outside `extensions.` are protected, because publishing reads nothing else.
 - **Own updates** &mdash; Zotero's settings for updating plugins, the branch `extensions.update`, are protected.
   Turned off, they would hold the plugin itself at one version, like an [exact version](#add-on-installation) of it in a snapshot.
-- **New entries** &mdash; A preference that holds an account, a secret, or a local path belongs in the protections.
+- **Local IDs** &mdash; Some of Zotero's preferences name a library, collection, search or item by its ID in the profile's own database.
+  In another profile that ID names something else or nothing, so these preferences are protected.
+  My Library has the same ID in every profile, so a preference that can name only it, such as `publications`, stays selectable.
+- **New entries** &mdash; A preference that holds an account, a secret, a local path, or an ID from the profile's database belongs in the protections.
   Leaving it outside the policy is not enough, because a later policy change could select it.
 
 ## Settings and lifecycle

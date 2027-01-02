@@ -24,6 +24,51 @@ export interface Protection {
   reason: string;
 }
 
+// Zotero preferences that name a library, collection, saved search or item by
+// its ID in the profile's own database, with what each one holds. In another
+// profile such an ID names something else or nothing. My Library has the
+// same ID in every profile, so a preference that can name only it, such as
+// `publications`, is not listed.
+const LOCAL_IDS: readonly (readonly [key: string, holds: string])[] = [
+  ["lastViewedFolder", "The library, collection or search that was open last"],
+  [
+    "newLibraryTabTarget",
+    "The library or collection that new library tabs open",
+  ],
+  [
+    "sourceList.persist",
+    "The libraries and collections that are expanded in the collection tree",
+  ],
+  ["duplicateLibraries", "The libraries that hide Duplicate Items"],
+  ["unfiledLibraries", "The libraries that hide Unfiled Items"],
+  ["recentlyReadLibraries", "The libraries that hide Recently Read"],
+  ["retractedLibraries", "The libraries that hide Retracted Items"],
+  [
+    "retractions.recentItems",
+    "The retracted items that Zotero has yet to announce",
+  ],
+  [
+    "recentSaveTargets",
+    "The libraries and collections that the Zotero Connector saved to last",
+  ],
+  [
+    "feeds.lastTranslationTarget",
+    "The library or collection that feed items were last added to",
+  ],
+  [
+    "documentCitations.lastAddToTarget",
+    "The library or collection that a document's cited items were last added to",
+  ],
+  [
+    "integration.citationDialogCollectionLastSelected",
+    "The library, collection or search selected last in the citation dialog",
+  ],
+  [
+    "sync.storage.watcher.scannedLibraries",
+    "The libraries whose attachment files Zotero has scanned on this computer",
+  ],
+];
+
 // Preferences that are personal to each profile: copying them from the
 // publisher would expose or overwrite a member's account or data. They are
 // data rather than comments so that the policy editor can show each reason.
@@ -71,6 +116,13 @@ export const PROTECTIONS: readonly Protection[] = [
     match: "extensions.zotero.baseAttachmentPath",
     reason: "Linked attachment base directory, a local filesystem path.",
   },
+  ...LOCAL_IDS.map(
+    ([key, holds]): Protection => ({
+      kind: "key",
+      match: "extensions.zotero." + key,
+      reason: holds + ", named by ID in this profile's database.",
+    }),
+  ),
   {
     kind: "key",
     match: "extensions.zotero.translators.better-bibtex.baseAttachmentPath",
