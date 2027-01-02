@@ -139,7 +139,7 @@ export function findVersionURL(
   }
 }
 
-// Zotero 7 uses JSM; Zotero 8 and 9 use ES modules.
+// Zotero 7 uses JSM; Zotero 8 and later use ES modules.
 export function getAddonManager() {
   try {
     return ChromeUtils.importESModule(

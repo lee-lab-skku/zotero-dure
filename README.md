@@ -4,7 +4,7 @@ Zotero Dure is a plugin for sharing settings and add-ons through a Zotero group 
 An administrator publishes a snapshot from their profile.
 Everyone else selects that group, reviews the changes and applies them once.
 Zotero Dure then applies the group's later snapshots automatically.
-The plugin supports Zotero 9 and 10 and its interface is available only in English.
+The plugin supports Zotero 9, 10 and 11 and its interface is available only in English.
 
 **Before choosing a group, consider whether you trust everyone who can edit its items or files.**
 Zotero Dure cannot verify who wrote a snapshot.

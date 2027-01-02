@@ -45,6 +45,36 @@ function selectGroup(win: Window, id: number) {
   return menu;
 }
 
+/**
+ * Presses or releases the primary mouse button at a point in a window,
+ * through the platform's input handling instead of a dispatched DOM event.
+ * Zotero 11's platform replaced `nsIDOMWindowUtils.sendMouseEvent` with
+ * `Window.synthesizeMouseEvent`, and each runtime has only its own.
+ */
+function sendMouse(
+  win: Window,
+  type: "mousedown" | "mouseup",
+  x: number,
+  y: number,
+) {
+  const target = win as Window & {
+    windowUtils: nsIDOMWindowUtils;
+    synthesizeMouseEvent?: (
+      type: string,
+      x: number,
+      y: number,
+      data: { identifier?: number; button: number; clickCount: number },
+    ) => boolean;
+  };
+  if (target.synthesizeMouseEvent)
+    target.synthesizeMouseEvent(type, x, y, {
+      identifier: target.windowUtils.DEFAULT_MOUSE_POINTER_ID,
+      button: 0,
+      clickCount: 1,
+    });
+  else target.windowUtils.sendMouseEvent(type, x, y, 0, 1, 0);
+}
+
 function publishMenus() {
   return Zotero.getMainWindow().document.querySelectorAll(
     "#zotero-dure-publish",
@@ -287,12 +317,10 @@ describe("plugin lifecycle and snapshots", function () {
         menu.focus();
         const rect = menu.getBoundingClientRect();
         assert.isAbove(rect.width, 0);
-        const utils = (win as Window & { windowUtils: nsIDOMWindowUtils })
-          .windowUtils;
         const x = rect.x + rect.width / 2;
         const y = rect.y + rect.height / 2;
-        utils.sendMouseEvent("mousedown", x, y, 0, 1, 0);
-        utils.sendMouseEvent("mouseup", x, y, 0, 1, 0);
+        sendMouse(win, "mousedown", x, y);
+        sendMouse(win, "mouseup", x, y);
         await waitFor(
           () => popup.state === "open",
           "native group popup opened",

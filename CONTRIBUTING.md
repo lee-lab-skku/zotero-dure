@@ -5,7 +5,7 @@ See the [README](README.md) for usage and the [developer reference](docs/README.
 
 ## Development setup
 
-A development checkout needs Node.js 24 or newer, pnpm, and a Zotero 9 or 10 executable.
+A development checkout needs Node.js 24 or newer, pnpm, and a Zotero 9, 10 or 11 executable.
 
 1. Install pnpm 9.12.0, the version that the `packageManager` field in `package.json` pins, for example through Corepack.
    - Put `pnpm` itself on `PATH`, because `pnpm check` calls it.
@@ -40,7 +40,7 @@ Apply every additional check that fits your change.
 
 ## Integration tests
 
-Run `pnpm test:integration` on Linux with both Zotero 9 and Zotero 10.
+Run `pnpm test:integration` on Linux with each of Zotero 9, 10 and 11.
 The [integration harness](docs/testing.md#integration-harness) runs the plugin inside Zotero with Git delivery enabled.
 
 1. Set `ZOTERO_PLUGIN_ZOTERO_BIN_PATH` to the executable for each run.
@@ -87,7 +87,7 @@ Follow these steps to prepare a release.
 1. Set the version in `package.json` and commit the change.
 1. Run `pnpm check` with Git delivery off and type-check the integration tests.
    Run `python3 scripts/verify-release.py` to verify the packed plugin, its update URL, compatibility range, versioned download and SHA-512 digest.
-1. Run the integration suite on both supported Linux runtimes in separate jobs.
+1. Run the integration suite on every supported Linux runtime in separate jobs.
    Only the integration harness enables Git delivery.
 1. Push a tag matching `v` followed by the package version.
    CI repeats the checks and stages the checked XPI and `update.json` in a draft GitHub release.

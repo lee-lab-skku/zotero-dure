@@ -12,7 +12,7 @@ import { snapshotExtra } from "../../src/modules/format";
 
 const ID = "zotero-dure-integration-fixture@example.invalid";
 
-/** Builds a plugin package that both supported Zotero versions can install. */
+/** Builds a plugin package that every supported Zotero version can install. */
 async function buildFixture(directory: string, version: string) {
   const source = PathUtils.join(directory, version);
   await IOUtils.makeDirectory(source);
@@ -25,7 +25,7 @@ async function buildFixture(directory: string, version: string) {
         id: ID,
         update_url: "https://example.invalid/update.json",
         strict_min_version: "9.0",
-        strict_max_version: "10.0.*",
+        strict_max_version: "11.*",
       },
     },
   });

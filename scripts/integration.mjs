@@ -97,6 +97,9 @@ runner.startZotero = async () => {
   await mkdir(home + "/.config", { recursive: true });
   await writeFile(home + "/gitconfig", "");
   const log = createWriteStream(".scaffold/test/zotero.log");
+  // Zotero 11 renamed -ZoteroDebugText to -debug-text. It still accepts the
+  // old name and logs a deprecation notice, while Zotero 9 and 10 know only
+  // the old one, so the old name serves every supported version.
   const child = spawn(
     binary,
     ["-no-remote", "-profile", profile, "-datadir", data, "-ZoteroDebugText"],
