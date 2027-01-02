@@ -118,21 +118,31 @@ function errorMessage(error: unknown, publishing = false) {
   return getString("operation-failed") + "\n" + String(error);
 }
 
+/**
+ * The release that the Git path read, and the fetch that failed before it.
+ * They belong to every status that rests on a release, because a member
+ * cannot otherwise tell a current release from one fetched earlier.
+ */
+function releaseLines() {
+  const lines: string[] = [];
+  if (deliveryPath() !== "git") return lines;
+  const git = addon.data.git;
+  if (git.tag) lines.push(getString("status-release", { tag: git.tag }));
+  if (git.fetchError)
+    lines.push(getString("status-fetch-failed"), gitMessage(git.fetchError));
+  return lines;
+}
+
 function restoreMessage(status: Exclude<RestoreStatus, "outside-versions">) {
   const lines = [getString(`status-${status}`)];
   if (status === "unchanged" && addon.data.restartNeeded)
     lines.push(getString("restart-needed"));
-  const git = addon.data.git;
   if (
-    deliveryPath() === "git" &&
-    (status === "restored" ||
-      status === "restored-restart" ||
-      status === "unchanged")
-  ) {
-    if (git.tag) lines.push(getString("status-release", { tag: git.tag }));
-    if (git.fetchError)
-      lines.push(getString("status-fetch-failed"), gitMessage(git.fetchError));
-  }
+    status === "restored" ||
+    status === "restored-restart" ||
+    status === "unchanged"
+  )
+    lines.push(...releaseLines());
   return lines.join("\n");
 }
 
@@ -228,6 +238,8 @@ export async function runAction(action: Action) {
         // A preview warns as well that its changes would not be applied.
         const warning = versionWarning();
         if (warning) lines.push(warning);
+        // The warning is only as current as the release that it was read from.
+        if (status === "outside-versions") lines.push(...releaseLines());
         setStatus(lines.join("\n"));
         if (status === "outside-versions") notifyVersionWarning();
       } catch (error) {

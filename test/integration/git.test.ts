@@ -325,6 +325,7 @@ describe("Git delivery path", function () {
       "policy",
       JSON.stringify({ ...JSON.parse(POLICY), zoteroVersions: VERSIONS }),
     );
+    const shown = plugin().data.versionWarningShown;
     try {
       const prepared = await plugin().api.preparePublication();
       assert.deepEqual(prepared.destinations[0].diff.zoteroVersions, {
@@ -347,7 +348,20 @@ describe("Git delivery path", function () {
       plugin().data.lastApplied = undefined;
       assert.equal(await plugin().api.restoreSnapshot(), "outside-versions");
       assert.isTrue(Zotero.Prefs.get(PREF, true));
+      // The warning rests on the release that was read, so the status names it.
+      await Zotero.Notifier.trigger(
+        "finish" as _ZoteroTypes.Notifier.Event,
+        "sync",
+        [],
+      );
+      await waitFor(
+        () => plain(plugin().data.status).includes("This computer runs Zotero"),
+        "warning",
+      );
+      await plugin().data.operation;
+      assert.include(plain(plugin().data.status), "Release " + latest);
     } finally {
+      plugin().data.versionWarningShown = shown;
       await setRole("owner");
       setPref("deliveryPath", "group");
       setPref("policy", POLICY);
